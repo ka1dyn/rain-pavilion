@@ -63,10 +63,10 @@ const fragmentShader = /* glsl */ `
 `;
 
 export default function Grain() {
-  const enabled = useLab((s) => s.night.grain);
+  const enabled = useLab((s) => s.scene.grain);
   const group = useRef<THREE.Group>(null!);
-  const dark = useLab((s) => s.night.grainDark > 0);
-  const single = useLab((s) => s.night.grainSingle);
+  const dark = useLab((s) => s.scene.grainDark > 0);
+  const single = useLab((s) => s.scene.grainSingle);
 
   const geometry = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -141,7 +141,7 @@ export default function Grain() {
 
   useFrame(({ clock, gl }) => {
     if (!enabled) return;
-    const n = useLab.getState().night;
+    const n = useLab.getState().scene;
     // 초당 24번만 바꿔 필름처럼 보이게 하고 지글거림을 줄인다
     const seed = (Math.floor(clock.elapsedTime * 24) % 1000) * 0.618;
     // 재질은 메시에서 꺼내 쓴다 (useMemo 값을 직접 고치면 React 컴파일러 규칙에 걸린다)

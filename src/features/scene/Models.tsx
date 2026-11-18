@@ -6,15 +6,15 @@ import { degToRad } from "three/src/math/MathUtils.js";
 import { RainClouds } from "./sky/Cloud";
 import Mac from "./mac/Mac";
 import { useLab } from "@/features/lab/store";
-import NightScene from "./NightScene";
+import Landscape from "./Landscape";
 import ReflectLayer from "./components/ReflectLayer";
 import Lightning from "./effects/Lightning";
 
 export default function Models() {
   const m = useLab((state) => state.models);
-  const groundSize = useLab((state) => state.night.groundSize);
-  const terrainOpaque = useLab((state) => state.night.terrainOpaque);
-  const lightning = useLab((state) => state.night.lightning);
+  const groundSize = useLab((state) => state.scene.groundSize);
+  const terrainOpaque = useLab((state) => state.scene.terrainOpaque);
+  const lightning = useLab((state) => state.scene.lightning);
 
   return (
     <>
@@ -27,7 +27,7 @@ export default function Models() {
           </ReflectLayer>
         )}
       </group>
-      <NightScene />
+      <Landscape />
       {m.groundBase && (
         // 물웅덩이에 비치도록 반사 레이어에도 올린다 (위치·회전은 terrain.ts와 같아야 한다)
         <ReflectLayer>

@@ -30,7 +30,7 @@ export interface ScreenLab {
 }
 
 // 밤 씬 실험용 스위치. 이 브랜치의 기본값이 곧 새 기준 장면이다.
-export interface NightLab {
+export interface SceneLab {
   grass: boolean;
   grassCount: number;
   groundSize: number; // 돌 지형 한 변(m)
@@ -45,7 +45,7 @@ export interface NightLab {
   cursorRadius: number; // 커서 밀기 반경 (m)
   cursorStrength: number; // 커서 밀기 세기
   cursorRecover: number; // 눌린 잔디가 다시 서는 데 걸리는 시간 (초)
-  grain: boolean; // 필름 그레인 (Night/Grain.tsx)
+  grain: boolean; // 필름 그레인 (effects/Grain.tsx)
   grainAmount: number; // 그레인 세기 (밝기 변화 폭)
   grainSize: number; // 그레인 입자 크기 (CSS 픽셀. DPR 1.5에서 0.67 = 실제 픽셀 1개)
   camAngle: number; // 전체 장면 카메라: 퍼걸러 중심 방위 (°, atan2(z, x))
@@ -68,7 +68,7 @@ export interface NightLab {
   meteorNow: number; // 실험실 "바로 보기" 버튼이 올리는 카운터
   treeLayers: number; // 숲 겹 수 (1~3)
   treeHeight: number; // 숲 높이 배율
-  fireflies: number; // 반딧불이 수 (Night/Fireflies.tsx)
+  fireflies: number; // 반딧불이 수 (grass/Fireflies.tsx)
   fireflySize: number; // 빛 번짐까지 포함한 지름 (m)
   fireflyBright: number;
   fireflySpeed: number; // 떠다니는 속도 배율
@@ -95,7 +95,7 @@ export interface NightLab {
   reflectionEvery: number; // 반사를 몇 프레임에 한 번 다시 그릴지 (카메라가 멈춰 있으면 그 2배)
   terrainOpaque: boolean; // 돌 지형을 불투명으로 그리고 가장자리는 어두운 색으로 섞는다
   skyLast: boolean; // 하늘을 불투명 물체 중 마지막에 그려 가려진 픽셀을 건너뛴다
-  grainSingle: boolean; // 그레인을 블렌딩 한 번으로 그리는 근사 방식 (Night/Grain.tsx)
+  grainSingle: boolean; // 그레인을 블렌딩 한 번으로 그리는 근사 방식 (effects/Grain.tsx)
   // 조명
   moonOn: boolean; // 달(방향광)
   lampOn: boolean; // 퍼걸러 아래 등. 끄면 잔디·수면에 흉내 낸 등 빛도 같이 끈다
@@ -120,7 +120,7 @@ export interface LabState {
   environment: boolean;
   models: Record<ModelKey, boolean>;
   screen: ScreenLab;
-  night: NightLab;
+  scene: SceneLab;
 }
 
 // 기본값은 실제 사이트와 같게 둔다. 그래야 패널을 처음 열었을 때가 곧 기준 장면이다.
@@ -147,7 +147,7 @@ export const useLab = create<LabState>(() => ({
     occlude: true,
     res: 1,
   },
-  night: {
+  scene: {
     grass: true,
     grassCount: 100000,
     groundSize: 17,
@@ -230,5 +230,5 @@ export const useLab = create<LabState>(() => ({
 }));
 
 // 콘솔에서 실험실 값을 직접 바꿔 측정할 수 있게 실험실에서만 노출한다
-// (예: __lab.setState((s) => ({ night: { ...s.night, starDensity: 0 } })))
+// (예: __lab.setState((s) => ({ scene: { ...s.scene, starDensity: 0 } })))
 if (IS_LAB) (window as unknown as { __lab?: unknown }).__lab = useLab;

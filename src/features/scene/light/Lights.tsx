@@ -1,7 +1,7 @@
 import { useLab } from "@/features/lab/store";
 import { Environment, Lightformer } from "@react-three/drei";
 import { memo } from "react";
-import NightLights from "./NightLights";
+import DirectLights from "./DirectLights";
 import ReflectLayer from "../components/ReflectLayer";
 
 // 달빛과 등 하나. 환경맵은 PBR 재질(퍼걸러·맥북)이 너무 검지 않도록 약하게만 남긴다.
@@ -12,7 +12,7 @@ export default function Lights() {
   return (
     <>
       <ReflectLayer>
-        <NightLights />
+        <DirectLights />
       </ReflectLayer>
       {environment && <StudioEnvironment intensity={0.12} />}
     </>

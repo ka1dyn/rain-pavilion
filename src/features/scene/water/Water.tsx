@@ -48,7 +48,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uLampPos;
   uniform vec3 uLampColor;
   uniform float uLampIntensity;
-  uniform float uFlash;      // 번개 섬광 세기 (Night/lightning.ts)
+  uniform float uFlash;      // 번개 섬광 세기 (lightningUniforms.ts)
   uniform vec3 uFlashColor;
   varying vec2 vUv;
   varying vec3 vWorld;
@@ -157,7 +157,7 @@ export default function Water({
   const mesh = useRef<THREE.Mesh>(null!);
   const size = useThree((s) => s.size);
   const { disp, alpha } = useTerrainTextures();
-  const groundSize = useLab((s) => s.night.groundSize);
+  const groundSize = useLab((s) => s.scene.groundSize);
   const layout = useMemo(() => terrainLayout(groundSize), [groundSize]);
 
   const planar = useMemo(() => new PlanarReflection(0), []);
@@ -231,7 +231,7 @@ export default function Water({
   }, [target, material]);
 
   useFrame(({ gl, scene, camera, clock }) => {
-    const n = useLab.getState().night;
+    const n = useLab.getState().scene;
     // 재질은 메시에서 꺼내 쓴다 (useMemo 값을 직접 고치면 React 컴파일러 규칙에 걸린다)
     const u = (mesh.current.material as THREE.ShaderMaterial).uniforms;
     u.uTime.value = clock.elapsedTime;

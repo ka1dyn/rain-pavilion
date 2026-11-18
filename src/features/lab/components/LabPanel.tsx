@@ -126,7 +126,7 @@ export default function LabPanel() {
       "한 번에 최대 개수": { value: 4, min: 1, max: 4, step: 1 },
       "별똥별 바로 보기": button(() =>
         useLab.setState((s) => ({
-          night: { ...s.night, meteorNow: s.night.meteorNow + 1 },
+          scene: { ...s.scene, meteorNow: s.scene.meteorNow + 1 },
         })),
       ),
       "숲 겹 수": { value: 3, options: { "1": 1, "2": 2, "3": 3 } },
@@ -169,7 +169,7 @@ export default function LabPanel() {
       "번개 조명 (점광원)": true,
       "번개 바로 보기": button(() =>
         useLab.setState((s) => ({
-          night: { ...s.night, lightningNow: s.night.lightningNow + 1 },
+          scene: { ...s.scene, lightningNow: s.scene.lightningNow + 1 },
         })),
       ),
     }),
@@ -255,7 +255,7 @@ export default function LabPanel() {
         occlude: v["occlude (blending)"],
         res: v["화면 DOM 해상도"] as number,
       },
-      night: {
+      scene: {
         grass: v["잔디 켜기"],
         groundSize: v["땅 크기 (m)"],
         grassCount: v["잔디 개수"] as number,
@@ -292,7 +292,7 @@ export default function LabPanel() {
         meteorMin: v["한 번에 최소 개수"],
         meteorMax: v["한 번에 최대 개수"],
         // 버튼이 올린 카운터는 패널 값에 없으므로 스토어 값을 그대로 둔다
-        meteorNow: useLab.getState().night.meteorNow,
+        meteorNow: useLab.getState().scene.meteorNow,
         treeLayers: v["숲 겹 수"] as number,
         treeHeight: v["숲 높이"],
         fireflies: v["반딧불이 수"] as number,
@@ -310,7 +310,7 @@ export default function LabPanel() {
         rainSparkleBoost: v["반짝임 세기"],
         lightning: v["번개 켜기"],
         lightningStrength: v["번개 세기"],
-        lightningNow: useLab.getState().night.lightningNow,
+        lightningNow: useLab.getState().scene.lightningNow,
         puddles: v["물웅덩이 켜기"],
         waterLevel: v["수면 높이 (cm)"] / 100,
         reflection: v["평면 반사"],
