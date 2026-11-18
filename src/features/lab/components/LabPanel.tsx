@@ -52,6 +52,7 @@ export default function LabPanel() {
       "사각 조명 크기 (m)": { value: 2.8, min: 0.2, max: 5, step: 0.1 },
       "등 색": "#ffb36b",
       "등 위치": { value: [0, 2.3, 0], step: 0.05 },
+      "재질 Lambert 테스트 (맥북 제외)": false,
       "하늘빛 켜기": true,
       하늘빛: { value: 0.35, min: 0, max: 2, step: 0.05 },
       "환경맵 켜기": true,
@@ -237,6 +238,7 @@ export default function LabPanel() {
       tool: v["측정 도구"] as LabTool,
       dpr: v.DPR as "default" | number,
       post: v["후처리 (Bloom + 대비)"],
+      lambert: v["재질 Lambert 테스트 (맥북 제외)"],
       environment: v["환경맵 켜기"],
       models: {
         pergola: v["퍼걸러 (+물튀김)"],

@@ -16,6 +16,9 @@ import { IS_LAB, IS_MSAA, useLab } from "@/features/lab/store";
 // 실험실 도구(stats-gl, r3f-perf 포함)는 ?lab일 때만 내려받는다
 const LabProbe = lazy(() => import("@/features/lab/components/LabProbe"));
 const LabTools = lazy(() => import("@/features/lab/components/LabTools"));
+const LabMaterials = lazy(
+  () => import("@/features/lab/components/LabMaterials"),
+);
 
 export default function Scene() {
   const frameReady = useReady((state) => state.frameReady);
@@ -82,6 +85,7 @@ export default function Scene() {
         <Suspense fallback={null}>
           <LabProbe gpuTimer={labTool !== "statsgl" && labTool !== "r3fperf"} />
           <LabTools />
+          <LabMaterials />
         </Suspense>
       )}
     </Canvas>
