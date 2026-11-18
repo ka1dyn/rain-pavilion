@@ -419,6 +419,8 @@ export default function InfoModal({
     <div
       style={style}
       ref={modalRef}
+      // 대체 그림(ScreenImpostor)이 화면 모드를 나갈 때 이 창을 그림 목록으로 저장한다
+      data-impostor-modal
       className={cn(
         "@container w-250 h-150 bg-transparent rounded-lg overflow-hidden border border-gray-300 shadow-2xl shadow-[#00000052] pointer-events-auto relative",
         // "origin-top-left",

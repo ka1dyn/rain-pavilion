@@ -202,7 +202,10 @@ export default function Screen({ ...props }: screenProps) {
     const k = lab.frameStyle ? dot * dot * fade : 1;
 
     const { dive } = useDive.getState();
-    const overlayType = useOverlay.getState().type;
+    const overlay = useOverlay.getState();
+    // 화면 모드는 카메라가 화면 앞에 도착한 뒤부터 (screenAnimation의 onComplete가 active를 켠다).
+    // 날아가는 동안에는 3D 변환이 매 프레임 바뀌어 DOM이 비싸므로 대체 그림을 그린다.
+    const screenMode = overlay.type === OverlayTypes.SCREEN && overlay.active;
 
     // 화면이 차지하는 높이(CSS px)와 화면 안에 있는지
     const pxH =
@@ -212,23 +215,31 @@ export default function Screen({ ...props }: screenProps) {
     const offscreen =
       Math.abs(s.ndc.x) > 1.4 || Math.abs(s.ndc.y) > 1.4 || s.ndc.z > 1;
 
-    if (!lab.lod || dive || overlayType === OverlayTypes.SCREEN) s.far = false;
+    const wasFar = s.far;
+    if (!lab.lod || dive || screenMode) s.far = false;
     // 화면 모드가 아니면 거리와 상관없이 대체 그림 (실험실 "DOM은 화면 모드에서만")
     else if (lab.domOnlyScreen) s.far = true;
     else if (offscreen || k < 0.004 || pxH < LOD_FAR_PX) s.far = true;
     else if (pxH > LOD_NEAR_PX) s.far = false;
+
+    // DOM → 대체 그림으로 바뀌는 순간, DOM이 아직 보이고 화면을 거의 정면으로 보고 있으면
+    // 모달을 그림 목록으로 저장한다 (화면 모드를 나가는 순간이 여기에 해당한다)
+    if (s.far && !wasFar && !s.domHidden && dot > 0.97 && contentRef.current)
+      impostor.capture(contentRef.current);
 
     const step = delta / LOD_FADE_SECONDS;
     s.mix = s.far ? Math.min(1, s.mix + step) : Math.max(0, s.mix - step);
     if (s.mix > 0) impostor.update();
 
     // 대체 그림으로 완전히 바뀌면 DOM을 숨긴다 (레이아웃은 그대로라 다시 켤 때 바로 나온다)
+    // drei Html은 창 크기가 바뀌는 등의 때 래퍼의 style을 통째로 다시 쓰므로(visibility가 지워진다)
+    // 기억해 둔 상태가 아니라 실제 값과 비교해서 맞춘다
     const hide = s.mix >= 1;
-    if (hide !== s.domHidden) {
-      s.domHidden = hide;
-      const root = contentRef.current?.closest<HTMLElement>(".screen-html");
-      if (root) root.style.visibility = hide ? "hidden" : "";
-    }
+    s.domHidden = hide;
+    const root = contentRef.current?.closest<HTMLElement>(".screen-html");
+    const visibility = hide ? "hidden" : "";
+    if (root && root.style.visibility !== visibility)
+      root.style.visibility = visibility;
 
     const domFilm = lab.filmDom && lab.frameStyle;
     // 재질은 메시에서 꺼내 쓴다 (useMemo 값을 직접 고치면 React 컴파일러 규칙에 걸린다)
