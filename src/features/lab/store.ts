@@ -24,6 +24,7 @@ export interface ScreenLab {
   frameStyle: boolean; // 보호필름 효과 (비스듬히 보거나 멀어지면 화면이 어두워짐)
   filmDom: boolean; // 보호필름을 이전 방식(DOM에 매 프레임 filter·opacity)으로 (비교·측정용)
   lod: boolean; // 화면이 작게 보이면 DOM을 숨기고 대체 그림을 그린다
+  domOnlyScreen: boolean; // 화면 모드(SCREEN)에서만 DOM을 띄우고, 그 밖에서는 거리와 상관없이 대체 그림을 그린다 (DOM이 보이기만 해도 약 600mW)
   backdrop: boolean; // 3D 화면 안에서도 실제 backdrop-blur를 쓴다 (이전 방식, 비교·측정용)
   occlude: boolean; // occlude="blending" (캔버스에 구멍을 뚫어 뒤의 DOM을 보여 줌)
   res: number; // 화면 DOM의 CSS 해상도 배율 (월드 크기는 유지)
@@ -143,6 +144,7 @@ export const useLab = create<LabState>(() => ({
     frameStyle: true,
     filmDom: false,
     lod: true,
+    domOnlyScreen: false,
     backdrop: false,
     occlude: true,
     res: 1,
