@@ -30,6 +30,7 @@ export default function LabPanel() {
       "보호필름 효과": true,
       "보호필름을 DOM filter로 (이전)": false,
       "멀리서 대체 그림 (LOD)": true,
+      "DOM은 화면 모드에서만": false,
       "실제 backdrop-blur (이전)": false,
       "occlude (blending)": true,
       "화면 DOM 해상도": {
@@ -251,6 +252,7 @@ export default function LabPanel() {
         frameStyle: v["보호필름 효과"],
         filmDom: v["보호필름을 DOM filter로 (이전)"],
         lod: v["멀리서 대체 그림 (LOD)"],
+        domOnlyScreen: v["DOM은 화면 모드에서만"],
         backdrop: v["실제 backdrop-blur (이전)"],
         occlude: v["occlude (blending)"],
         res: v["화면 DOM 해상도"] as number,

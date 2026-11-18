@@ -213,6 +213,8 @@ export default function Screen({ ...props }: screenProps) {
       Math.abs(s.ndc.x) > 1.4 || Math.abs(s.ndc.y) > 1.4 || s.ndc.z > 1;
 
     if (!lab.lod || dive || overlayType === OverlayTypes.SCREEN) s.far = false;
+    // 화면 모드가 아니면 거리와 상관없이 대체 그림 (실험실 "DOM은 화면 모드에서만")
+    else if (lab.domOnlyScreen) s.far = true;
     else if (offscreen || k < 0.004 || pxH < LOD_FAR_PX) s.far = true;
     else if (pxH > LOD_NEAR_PX) s.far = false;
 
