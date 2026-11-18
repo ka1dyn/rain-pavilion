@@ -118,6 +118,7 @@ export interface LabState {
   tool: LabTool;
   dpr: "default" | number;
   post: boolean;
+  lambert: boolean; // 재질 Lambert 테스트: 맥북을 뺀 PBR 재질을 Lambert 사본으로 바꾼다 (LabMaterials.tsx)
   environment: boolean;
   models: Record<ModelKey, boolean>;
   screen: ScreenLab;
@@ -130,6 +131,7 @@ export const useLab = create<LabState>(() => ({
   tool: "none",
   dpr: "default",
   post: false,
+  lambert: false,
   environment: true,
   models: {
     pergola: true,
