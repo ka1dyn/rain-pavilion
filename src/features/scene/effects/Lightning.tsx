@@ -14,14 +14,14 @@ import { LIGHTNING, LIGHTNING_HEX } from "../lightningUniforms";
 //
 // 섬광이 닿는 곳:
 // - PBR 재질(퍼걸러·맥북·소품·타일 바닥·돌 지형): 아래 pointLight. ReflectLayer 안에 두면 물웅덩이 반사에서도 번쩍인다.
-//   밤 씬에서는 NightLights가 환경맵 세기도 함께 올려 퍼걸러 아래까지 고르게 밝힌다.
-// - 조명을 받지 않는 셰이더(잔디·수면·하늘): 공유 uniform LIGHTNING (Night/lightning.ts)
+//   DirectLights가 환경맵 세기도 함께 올려 퍼걸러 아래까지 고르게 밝힌다.
+// - 조명을 받지 않는 셰이더(잔디·수면·하늘): 공유 uniform LIGHTNING (lightningUniforms.ts)
 const MAX_LIGHT = 6.5; // 예전 번개 라이트 최대 세기 (2.5 ~ 6.5)
 
 export default function Lightning() {
   const lightRef = useRef<THREE.PointLight>(null!);
   // 꺼도 섬광 계산(LIGHTNING)은 계속한다. visible=false인 조명은 셰이더의 조명 수에서 빠진다
-  const lightOn = useLab((s) => s.night.lightningLight);
+  const lightOn = useLab((s) => s.scene.lightningLight);
   const audioActive = useAudio((state) => state.audioActive);
   const [flash] = useState(
     () =>
@@ -70,7 +70,7 @@ export default function Lightning() {
   }, [isReady, start, soundRef]);
 
   // 실험실 "번개 바로 보기" 버튼
-  const now = useLab((s) => s.night.lightningNow);
+  const now = useLab((s) => s.scene.lightningNow);
   useEffect(() => {
     if (now > 0) flash.burst();
   }, [now, flash]);
@@ -85,7 +85,7 @@ export default function Lightning() {
 
   const prevCnt = useRef<number>(0);
   useFrame((state, delta) => {
-    const strength = useLab.getState().night.lightningStrength;
+    const strength = useLab.getState().scene.lightningStrength;
     // 섬광 하나가 켜져 있는 동안 매 프레임 세기를 흔들어 깜빡이게 하고, 꺼질 때는 FlashGen의 감쇠를 따른다
     const impulse = flash.update(state.clock.elapsedTime, delta);
     const f = impulse > 0 ? impulse * (0.4 + 0.6 * Math.random()) * strength : 0;

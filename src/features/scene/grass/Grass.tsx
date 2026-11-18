@@ -155,7 +155,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uLampPos;
   uniform vec3 uLampColor;
   uniform float uLampIntensity;
-  uniform float uFlash;      // 번개 섬광 세기 (Night/lightning.ts, 모든 셰이더가 공유)
+  uniform float uFlash;      // 번개 섬광 세기 (lightningUniforms.ts, 모든 셰이더가 공유)
   uniform vec3 uFlashColor;
   varying float vHeight;
   varying float vWind;
@@ -204,7 +204,7 @@ export default function Grass({
   inReflection,
 }: GrassProps) {
   const mesh = useRef<THREE.InstancedMesh>(null!);
-  const groundSize = useLab((s) => s.night.groundSize);
+  const groundSize = useLab((s) => s.scene.groundSize);
   const layout = useMemo(() => terrainLayout(groundSize), [groundSize]);
   const terrain = useTerrainSampler(layout);
   // 잔디를 심는 원의 반지름: 지형(알파맵이 한 변의 약 0.49배 거리에서 0)보다 3m 더 멀리 심어서,
@@ -215,15 +215,15 @@ export default function Grass({
   // 수면 높이가 바뀌면 물에 잠기는 자리가 달라지므로 다시 심는다.
   // 다시 심기는 잎 10만 개를 도는 무거운 작업이라, 슬라이더를 끄는 동안 매번 하지 않고
   // 멈춘 뒤 한 번만 한다 (수면 자체는 Water가 매 프레임 바로 따라간다).
-  const liveWaterLevel = useLab((s) => s.night.waterLevel);
+  const liveWaterLevel = useLab((s) => s.scene.waterLevel);
   const [waterLevel, setWaterLevel] = useState(liveWaterLevel);
   useEffect(() => {
     const t = window.setTimeout(() => setWaterLevel(liveWaterLevel), 150);
     return () => window.clearTimeout(t);
   }, [liveWaterLevel]);
-  const puddles = useLab((s) => s.night.puddles);
-  const onWater = useLab((s) => s.night.grassOnWater);
-  const cursorPush = useLab((s) => s.night.cursorPush);
+  const puddles = useLab((s) => s.scene.puddles);
+  const onWater = useLab((s) => s.scene.grassOnWater);
+  const cursorPush = useLab((s) => s.scene.cursorPush);
 
   const geometry = useMemo(() => createBladeGeometry(segments), [segments]);
   const material = useMemo(
@@ -367,7 +367,7 @@ export default function Grass({
   }, [gl]);
 
   useFrame(({ clock, pointer, camera }, delta) => {
-    const n = useLab.getState().night;
+    const n = useLab.getState().scene;
     const u = (mesh.current.material as THREE.ShaderMaterial).uniforms;
     if (n.cursorPush) {
       const c = cursorRef.current;

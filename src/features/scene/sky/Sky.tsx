@@ -44,7 +44,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uMeteorHead[4]; // 별똥별 머리 방향 (동시에 최대 4개)
   uniform vec3 uMeteorTail[4]; // 별똥별 꼬리 끝 방향
   uniform vec4 uMeteorAlpha;   // 별똥별마다 밝기 (모두 0이면 아래 계산을 통째로 건너뛴다)
-  uniform float uFlash;        // 번개 섬광 세기 (Night/lightning.ts)
+  uniform float uFlash;        // 번개 섬광 세기 (lightningUniforms.ts)
   uniform vec3 uFlashColor;
   varying vec3 vDir;
 
@@ -300,7 +300,7 @@ export default function Sky() {
   // 하늘은 화면에서 가장 넓고 픽셀당 계산도 많다. 불투명 물체 중 맨 마지막에 그리면
   // 잔디·퍼걸러·지형이 먼저 깊이를 채워서, 그 뒤에 가려진 하늘 픽셀은 깊이 테스트에서 걸러진다.
   // (하늘은 항상 가장 먼 깊이에 그려지고 깊이를 쓰지 않으므로 순서만 바꾸면 된다)
-  const last = useLab((s) => s.night.skyLast);
+  const last = useLab((s) => s.scene.skyLast);
   const gl = useThree((s) => s.gl);
   const mesh = useRef<THREE.Mesh>(null!);
 
@@ -344,7 +344,7 @@ export default function Sky() {
 
   // 은하수는 처음 한 번만 굽는다 (재질이 바뀌어도 같은 텍스처를 쓴다)
   // 암흑대 세기를 바꿀 때만 다시 굽는다 (매 프레임 비용 없음)
-  const lane = useLab((s) => s.night.milkyLanes);
+  const lane = useLab((s) => s.scene.milkyLanes);
   const milky = useMemo(() => bakeMilkyWay(gl, MILKY_NORMAL, lane), [gl, lane]);
   useEffect(() => () => milky.dispose(), [milky]);
 
@@ -382,7 +382,7 @@ export default function Sky() {
   });
 
   useFrame(({ clock, camera }) => {
-    const n = useLab.getState().night;
+    const n = useLab.getState().scene;
     // 재질은 메시에서 꺼내 쓴다 (useMemo 값을 직접 고치면 React 컴파일러 규칙에 걸린다)
     const u = (mesh.current.material as THREE.ShaderMaterial).uniforms;
     u.uTime.value = clock.elapsedTime;

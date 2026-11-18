@@ -14,20 +14,20 @@ const FLASH_ENV = 0.9;
 // 밤 조명: 달빛(차가운 방향광) + 퍼걸러 아래 따뜻한 등 + 약한 하늘빛. 값은 실험실 "밤 조명" 슬라이더에서 온다.
 // 그림자는 쓰지 않는다. 잔디와 수면은 조명 없는 셰이더라 이 조명을 직접 받지 않고,
 // 등 위치·색·세기만 uniform으로 넘겨 따뜻한 빛을 흉내 낸다 (Grass.tsx, Water.tsx).
-export default function NightLights() {
-  const moonIntensity = useLab((s) => s.night.moonIntensity);
-  const lampIntensity = useLab((s) => s.night.lampIntensity);
-  const lampColor = useLab((s) => s.night.lampColor);
-  const lampPos = useLab((s) => s.night.lampPos);
-  const hemiIntensity = useLab((s) => s.night.hemiIntensity);
-  const moonOn = useLab((s) => s.night.moonOn);
-  const lampOn = useLab((s) => s.night.lampOn);
-  const lampType = useLab((s) => s.night.lampType);
-  const rectIntensity = useLab((s) => s.night.rectIntensity);
-  const rectSize = useLab((s) => s.night.rectSize);
-  const hemiOn = useLab((s) => s.night.hemiOn);
-  const moonAz = useLab((s) => s.night.moonAz);
-  const moonEl = useLab((s) => s.night.moonEl);
+export default function DirectLights() {
+  const moonIntensity = useLab((s) => s.scene.moonIntensity);
+  const lampIntensity = useLab((s) => s.scene.lampIntensity);
+  const lampColor = useLab((s) => s.scene.lampColor);
+  const lampPos = useLab((s) => s.scene.lampPos);
+  const hemiIntensity = useLab((s) => s.scene.hemiIntensity);
+  const moonOn = useLab((s) => s.scene.moonOn);
+  const lampOn = useLab((s) => s.scene.lampOn);
+  const lampType = useLab((s) => s.scene.lampType);
+  const rectIntensity = useLab((s) => s.scene.rectIntensity);
+  const rectSize = useLab((s) => s.scene.rectSize);
+  const hemiOn = useLab((s) => s.scene.hemiOn);
+  const moonAz = useLab((s) => s.scene.moonAz);
+  const moonEl = useLab((s) => s.scene.moonEl);
   const scene = useThree((s) => s.scene);
 
   // 환경맵 세기는 scene에 직접 쓴다. drei Environment의 prop으로 바꾸면 자식이 다시 렌더링되며
@@ -36,7 +36,7 @@ export default function NightLights() {
   // 기둥 옆면처럼 위를 향하지 않는 면이 거의 밝아지지 않는데, 환경맵은 모든 방향에서 고르게 비춘다.
   useFrame(({ scene }) => {
     scene.environmentIntensity =
-      useLab.getState().night.envIntensity + LIGHTNING.value * FLASH_ENV;
+      useLab.getState().scene.envIntensity + LIGHTNING.value * FLASH_ENV;
   });
   useEffect(
     () => () => {

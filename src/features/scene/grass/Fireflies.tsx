@@ -81,9 +81,9 @@ function rng(seed: number) {
 const PERGOLA = 1.8; // 퍼걸러 안(정사각형 반폭)은 비운다
 
 export default function Fireflies() {
-  const count = useLab((s) => s.night.fireflies);
-  const groundSize = useLab((s) => s.night.groundSize);
-  const maxHeight = useLab((s) => s.night.fireflyMaxHeight);
+  const count = useLab((s) => s.scene.fireflies);
+  const groundSize = useLab((s) => s.scene.groundSize);
+  const maxHeight = useLab((s) => s.scene.fireflyMaxHeight);
   const points = useRef<THREE.Points>(null!);
 
   const geometry = useMemo(() => {
@@ -148,7 +148,7 @@ export default function Fireflies() {
 
   useFrame(({ clock, gl }) => {
     if (!points.current) return;
-    const n = useLab.getState().night;
+    const n = useLab.getState().scene;
     // 재질은 메시에서 꺼내 쓴다 (useMemo 값을 직접 고치면 React 컴파일러 규칙에 걸린다)
     const u = (points.current.material as THREE.ShaderMaterial).uniforms;
     u.uTime.value = clock.elapsedTime;

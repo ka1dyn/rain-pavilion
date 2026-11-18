@@ -16,8 +16,8 @@ const FOG_FAR = 24;
 // 밤 잔디밭: 하늘, 잔디, 반딧불이, 비, 그레인과 수면.
 // 수면 평면이 돌 지형(Models.tsx의 GroundBase)의 낮은 곳을 물웅덩이로 만든다.
 // 퍼걸러, 타일 바닥, 맥북, 소품은 Models.tsx에 있다.
-export default function NightScene() {
-  const n = useLab((state) => state.night);
+export default function Landscape() {
+  const n = useLab((state) => state.scene);
   return (
     <>
       <fog attach="fog" args={[FOG_COLOR, FOG_NEAR, FOG_FAR]} />
@@ -41,7 +41,7 @@ export default function NightScene() {
           rippleRadius={n.rippleRadius}
         />
       )}
-      <NightRain />
+      <Rain />
       <Fireflies />
       <Grain />
     </>
@@ -49,13 +49,13 @@ export default function NightScene() {
 }
 
 // 빗방울과 물튀김. 변환 순서(바닥면 -90° → 자식 +90°)로 비가 떨어지는 범위를 정한다.
-function NightRain() {
-  const on = useLab((s) => s.night.rainSparkleOn);
-  const sparkle = useLab((s) => s.night.rainSparkle);
-  const boost = useLab((s) => s.night.rainSparkleBoost);
-  const count = useLab((s) => s.night.rainCount);
-  const speed = useLab((s) => s.night.rainSpeed);
-  const spread = useLab((s) => s.night.rainSpread);
+function Rain() {
+  const on = useLab((s) => s.scene.rainSparkleOn);
+  const sparkle = useLab((s) => s.scene.rainSparkle);
+  const boost = useLab((s) => s.scene.rainSparkleBoost);
+  const count = useLab((s) => s.scene.rainCount);
+  const speed = useLab((s) => s.scene.rainSpeed);
+  const spread = useLab((s) => s.scene.rainSpread);
   return (
     <group>
       <group rotation={[degToRad(-90), 0, 0]}>
