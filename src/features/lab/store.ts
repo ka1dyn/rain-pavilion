@@ -146,7 +146,7 @@ export const useLab = create<LabState>(() => ({
     frameStyle: true,
     filmDom: false,
     lod: true,
-    domOnlyScreen: false,
+    domOnlyScreen: true,
     backdrop: false,
     occlude: true,
     res: 1,
