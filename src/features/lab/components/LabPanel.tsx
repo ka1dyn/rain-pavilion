@@ -55,7 +55,7 @@ export default function LabPanel() {
       "재질 Lambert 테스트 (맥북 제외)": false,
       "하늘빛 켜기": true,
       하늘빛: { value: 0.35, min: 0, max: 2, step: 0.05 },
-      "환경맵 켜기": true,
+      "환경맵 켜기": false,
       "환경맵 세기": { value: 0.12, min: 0, max: 1, step: 0.01 },
     }),
     "노이즈 효과": folder({

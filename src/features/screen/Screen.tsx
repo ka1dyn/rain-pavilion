@@ -21,6 +21,9 @@ import { ScreenImpostor } from "./utils/ScreenImpostor";
 const LOD_FAR_PX = 110;
 const LOD_NEAR_PX = 140;
 const LOD_FADE_SECONDS = 0.25;
+// 화면 모드로 날아갈 때, 남은 거리가 출발 때 거리의 이 비율 아래로 내려오면 DOM으로 바꾼다.
+// 카메라 애니메이션(2초, power2.inOut)에서 도착 약 0.39초 전이다(측정). 그래서 겹쳐 바뀌는 0.25초가 도착 직전에 끝난다.
+const SCREEN_ARRIVE_RATIO = 0.03;
 
 // 화면 평면 두 장(drei Html의 구멍 평면 → 필름 평면 순)을 다른 불투명 물체보다 먼저 그린다.
 // three는 불투명 물체를 물체 중심 거리로 정렬해서, 중심이 더 가까운 맥북 상판이 먼저 그려졌다.
@@ -161,6 +164,8 @@ export default function Screen({ ...props }: screenProps) {
     mix: 0, // 0 = DOM, 1 = 대체 그림
     domHidden: false,
     domK: -1,
+    flightStart: -1, // 화면 모드로 날아가기 시작할 때 카메라와 도착 위치 사이 거리 (-1 = 날고 있지 않음)
+    arrivePos: new THREE.Vector3(),
   });
 
   // 이전 방식(DOM filter)을 끄면 남은 스타일을 지운다
@@ -203,9 +208,20 @@ export default function Screen({ ...props }: screenProps) {
 
     const { dive } = useDive.getState();
     const overlay = useOverlay.getState();
-    // 화면 모드는 카메라가 화면 앞에 도착한 뒤부터 (screenAnimation의 onComplete가 active를 켠다).
+    // 화면 모드는 카메라가 화면 앞에 거의 도착했을 때부터 (도착하면 screenAnimation의 onComplete가 active를 켠다).
     // 날아가는 동안에는 3D 변환이 매 프레임 바뀌어 DOM이 비싸므로 대체 그림을 그린다.
-    const screenMode = overlay.type === OverlayTypes.SCREEN && overlay.active;
+    // 도착한 뒤에 바꾸면 멈춘 다음 화면이 한 번 더 바뀌어 어색하므로, 도착 직전에 바꿔 겹쳐 바뀌는 시간이 도착과 함께 끝나게 한다.
+    let screenMode = false;
+    if (overlay.type === OverlayTypes.SCREEN) {
+      if (overlay.active) screenMode = true;
+      else {
+        const { pos } = useCameraInit.getState();
+        const left = camera.position.distanceTo(s.arrivePos.set(pos.x, pos.y, pos.z));
+        if (s.flightStart < 0) s.flightStart = left;
+        screenMode = left <= s.flightStart * SCREEN_ARRIVE_RATIO;
+      }
+    }
+    if (overlay.type !== OverlayTypes.SCREEN || overlay.active) s.flightStart = -1;
 
     // 화면이 차지하는 높이(CSS px)와 화면 안에 있는지
     const pxH =
