@@ -1,111 +1,109 @@
-import { useEffect, useRef, useState } from "react";
-import { scramble, TextScramble } from "./textScramble";
+import { useState } from "react";
 import { useReady, useStart } from "@/shared/stores";
 import usePreloadImage from "@/shared/hooks/usePreloadImage";
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
 import useCameraAnim from "@/shared/hooks/useCameraAnim";
-import InkReveal from "./InkReveal";
+import RainGlass, { type TitleLayout } from "./rain/RainGlass";
 
-// 인트로 배경색 #212121
-const INTRO_BG: [number, number, number] = [0x21 / 255, 0x21 / 255, 0x21 / 255];
+// 인트로: 비 내리는 창 너머로 장면이 번져 보이고, 김 너머에서 제목이 떠오른다.
+// enter를 누르면 3D 루프와 소리를 켜고, 누른 곳부터 유리가 걷히며 홈 화면이 올라온다.
+// 소리를 켜려면 사용자의 클릭이 필요해서(브라우저 자동재생 정책) 자동으로 넘어가지 않는다.
+
+const TITLE = { serif: "Rain", sans: "Pavilion" };
+// 맥북 화면에서 바로 쓰는 이미지. 배열을 모듈에 둬서 렌더마다 새 배열이 되지 않게 한다
+const PRELOAD = [
+  PUBLIC_IMAGES.LOGO,
+  PUBLIC_IMAGES.DOG,
+  PUBLIC_IMAGES.DOG_THUMBNAIL,
+  PUBLIC_IMAGES.BIKE_THUMBNAIL,
+  PUBLIC_IMAGES.CITY_THUMBNAIL,
+  PUBLIC_IMAGES.FOLDER,
+];
 const REVEAL_SECONDS = 1.8;
-// 번짐이 이만큼 진행됐을 때 홈 오버레이를 띄운다 (오버레이가 번짐과 함께 올라온다)
+// 걷기가 이만큼 진행됐을 때 홈 오버레이를 띄운다 (오버레이가 걷힘과 함께 올라온다)
 const HOME_AT = 0.55;
+// 두 번째 방문부터는 제목을 바로 띄운다
+const VISITED_KEY = "rain-pavilion:visited";
+
+const visitedBefore = () => {
+  try {
+    const v = sessionStorage.getItem(VISITED_KEY) === "1";
+    sessionStorage.setItem(VISITED_KEY, "1");
+    return v;
+  } catch {
+    return false;
+  }
+};
 
 export default function Loading() {
-  const textRef1 = useRef<HTMLDivElement>(null!);
-  const textRef2 = useRef<HTMLDivElement>(null!);
-  const textRef3 = useRef<HTMLDivElement>(null!);
-  const textRef4 = useRef<HTMLDivElement>(null!);
-  const [ready, setReady] = useState<boolean>(false);
   const setStart = useStart((state) => state.setStart);
   const setIntroDone = useStart((state) => state.setIntroDone);
-  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
   const frameReady = useReady((state) => state.frameReady);
-  const { isReady: preloadReady } = usePreloadImage([
-    PUBLIC_IMAGES.LOGO,
-    PUBLIC_IMAGES.DOG,
-    PUBLIC_IMAGES.DOG_THUMBNAIL,
-    PUBLIC_IMAGES.BIKE_THUMBNAIL,
-    PUBLIC_IMAGES.CITY_THUMBNAIL,
-    PUBLIC_IMAGES.FOLDER,
-  ]);
-
+  const { isReady: preloadReady } = usePreloadImage(PRELOAD);
   const { enterHome } = useCameraAnim();
+  const [quick] = useState(visitedBefore);
+  const [layout, setLayout] = useState<TitleLayout | null>(null);
+  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
+  const ready = frameReady && preloadReady;
 
-  // 카메라는 이미 홈 자세에 있다. 누르면 3D 루프를 켜고, 인트로 배경이 누른 곳부터 물감처럼 걷힌다
-  const btnClick = (e: React.MouseEvent) => {
-    if (origin) return;
-    setOrigin({ x: e.clientX, y: e.clientY });
+  const enter = (e: React.MouseEvent) => {
+    if (origin || !ready) return;
+    // 키보드로 누르면 좌표가 0이라 버튼 가운데에서 시작한다
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX || r.left + r.width / 2;
+    const y = e.clientY || r.top + r.height / 2;
+    setOrigin({ x, y });
     setStart(true);
     setTimeout(enterHome, REVEAL_SECONDS * HOME_AT * 1000);
   };
 
-  useEffect(() => {
-    if (!textRef1.current || !textRef2.current || !textRef3.current) return;
-
-    const textAnimation = async () => {
-      const phrases = [
-        "Hello,",
-        "welcome to Ka1dyn's workspace",
-        "sound recommended for the full experience.",
-        "click below to start",
-      ];
-
-      const fx1 = new TextScramble(textRef1.current);
-      const fx2 = new TextScramble(textRef2.current);
-      const fx3 = new TextScramble(textRef3.current);
-      const fx4 = new TextScramble(textRef4.current);
-
-      await scramble(fx1, phrases[0]);
-      await scramble(fx2, phrases[1]);
-      await scramble(fx3, phrases[2]);
-      await scramble(fx4, phrases[3]);
-
-      setReady(true);
-    };
-
-    textAnimation();
-  }, []);
-
   return (
     <div
-      className={`w-screen h-screen absolute top-0 flex justify-center items-center z-10000001 ${origin ? "pointer-events-none" : "bg-[#212121]"}`}
+      className={`absolute top-0 z-10000001 h-screen w-screen ${origin ? "pointer-events-none" : "bg-[#05070c]"}`}
     >
-      {origin && (
-        <InkReveal
-          origin={origin}
-          color={INTRO_BG}
-          duration={REVEAL_SECONDS}
-          onDone={() => setIntroDone(true)}
-        />
-      )}
-      <div
-        className={`relative w-1/2 flex flex-col font-roboto transition-all duration-500 ease-out ${origin ? "opacity-0 blur-sm -translate-y-2" : ""}`}
-      >
-        <div className="text-[#fafafa] text-xl font-thin" ref={textRef1}></div>
-        <div className="text-[#fafafa] text-xl font-thin" ref={textRef2}></div>
-        <div className="text-[#fafafa] text-xl font-thin" ref={textRef3}></div>
-        <div className="text-[#fafafa] text-xl font-thin" ref={textRef4}></div>
-        <div className="h-16 text-white text-[18px] font-medium pt-16">
-          {/* <span>loading...</span> */}
+      <RainGlass
+        title={TITLE}
+        textIn
+        reveal={origin}
+        revealSeconds={REVEAL_SECONDS}
+        onRevealDone={() => setIntroDone(true)}
+        onLayout={setLayout}
+      />
+      <h1 className="sr-only">
+        {TITLE.serif} {TITLE.sans}
+      </h1>
 
-          {ready &&
-            (frameReady && preloadReady ? (
+      {layout && (
+        <div
+          className={`absolute inset-x-0 flex flex-col items-center gap-9 font-pretendard transition-all duration-500 ease-out ${origin ? "-translate-y-2 opacity-0 blur-sm" : ""}`}
+          style={{ top: layout.bottom + 36 }}
+        >
+          <p
+            className="intro-rise font-roboto text-[11px] uppercase tracking-[0.32em] text-[#b9bcc4]"
+            style={{ animationDelay: quick ? "0.2s" : "1.4s" }}
+          >
+            ka1dyn&apos;s workspace · best with sound
+          </p>
+          <div
+            className="intro-rise h-12"
+            style={{ animationDelay: quick ? "0.35s" : "1.9s" }}
+          >
+            {ready ? (
               <button
-                className="
-                relative
-                after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-full after:h-px after:bg-transparent
-                hover:after:bg-white hover:cursor-pointer"
-                onClick={btnClick}
+                className="group cursor-pointer rounded-full border border-[#ffffff4d] px-8 py-3 text-[15px] text-[#ececec] transition-colors duration-300 hover:border-[#f2f0ec] hover:bg-[#f2f0ec] hover:text-[#111]"
+                onClick={enter}
               >
-                start
+                Enter <span aria-hidden>↘</span>
               </button>
             ) : (
-              <div>loading...</div>
-            ))}
+              <p className="flex h-12 items-center font-roboto text-[11px] uppercase tracking-[0.32em] text-[#8a8e97]">
+                loading
+                <span className="intro-dots" aria-hidden />
+              </p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,241 @@
+import { useEffect, useRef } from "react";
+import { FRAG, VERT } from "./shader";
+import { introBackdrop } from "./backdrop";
+
+// 인트로 화면 전체를 덮는 젖은 유리 (WebGL2 캔버스 하나).
+// 유리 너머에는 3D 장면 한 장(backdrop.ts)과 제목이 있다. 제목은 2D 캔버스에 그려 텍스처로 넣어서
+// 방울이 글자도 굴절시킨다. reveal이 주어지면 그곳부터 유리가 걷히고, 다 걷히면 onRevealDone을 부른다.
+
+export interface TitleLayout {
+  bottom: number; // 제목 아래 끝 (CSS px). DOM 문구를 그 아래에 둔다
+}
+
+interface RainGlassProps {
+  title: { serif: string; sans: string };
+  textIn: boolean; // 제목을 떠오르게 한다
+  reveal: { x: number; y: number } | null; // 누른 곳 (CSS px)
+  revealSeconds: number;
+  onRevealDone: () => void;
+  onLayout: (layout: TitleLayout) => void;
+}
+
+const MAX_DPR = 1.5;
+const TEXT_IN_SECONDS = 1.8;
+const TEXT_DELAY_SECONDS = 0.5;
+const BG_FADE_SECONDS = 1.0;
+const SERIF = '"Instrument Serif", "Times New Roman", serif';
+const SANS = '"Pretendard", system-ui, sans-serif';
+
+const easeInOut = (x: number) =>
+  x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
+
+// 제목: 세리프 이탤릭 한 줄 + 산세리프 한 줄 (홈 화면 제목과 같은 짝)
+function drawTitle(
+  canvas: HTMLCanvasElement,
+  w: number,
+  h: number,
+  dpr: number,
+  title: RainGlassProps["title"],
+): TitleLayout {
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, w, h);
+  const cssW = w / dpr;
+  const cssH = h / dpr;
+  const size1 = Math.min(cssH * 0.17, cssW * 0.15);
+  const size2 = size1 * 0.84;
+  const base1 = cssH * 0.42;
+  const base2 = base1 + size2 * 1.02;
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `italic 400 ${size1}px ${SERIF}`;
+  ctx.fillText(title.serif, cssW / 2, base1);
+  ctx.font = `500 ${size2}px ${SANS}`;
+  ctx.letterSpacing = `${-size2 * 0.02}px`;
+  ctx.fillText(title.sans, cssW / 2, base2);
+  return { bottom: base2 + size2 * 0.28 };
+}
+
+function makeTexture(gl: WebGL2RenderingContext) {
+  const tex = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  return tex;
+}
+
+function upload(gl: WebGL2RenderingContext, tex: WebGLTexture, source: HTMLCanvasElement) {
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); // 셰이더는 아래가 0
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+
+export default function RainGlass(props: RainGlassProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null!);
+  // rAF 루프는 한 번만 만들고 최신 props는 ref로 읽는다
+  const live = useRef(props);
+  useEffect(() => {
+    live.current = props;
+  });
+  const failed = useRef(false);
+  useEffect(() => {
+    if (failed.current && props.reveal) props.onRevealDone();
+  }, [props.reveal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false });
+    if (!gl) {
+      // WebGL2가 없으면 유리 없이 넘어간다 (Loading이 단색 배경을 깔고, 누르면 바로 끝낸다)
+      failed.current = true;
+      return;
+    }
+
+    const compile = (type: number, src: string) => {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+        console.error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const prog = gl.createProgram()!;
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      failed.current = true;
+      return;
+    }
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(prog, "aPos");
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    const u = (n: string) => gl.getUniformLocation(prog, n);
+    const U = {
+      res: u("uRes"), t: u("uT"), bgMix: u("uBgMix"), textIn: u("uTextIn"),
+      reveal: u("uReveal"), revealT: u("uRevealT"), origin: u("uOrigin"), fade: u("uFade"),
+    };
+    gl.uniform1i(u("uBg"), 0);
+    gl.uniform1i(u("uText"), 1);
+    const bgTex = makeTexture(gl);
+    const textTex = makeTexture(gl);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, bgTex);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, textTex);
+    const textCanvas = document.createElement("canvas");
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let dpr = 1;
+    let fontsReady = false;
+
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      const w = Math.round(window.innerWidth * dpr);
+      const h = Math.round(window.innerHeight * dpr);
+      canvas.width = w;
+      canvas.height = h;
+      gl.viewport(0, 0, w, h);
+      gl.uniform2f(U.res, w, h);
+      const layout = drawTitle(textCanvas, w, h, dpr, live.current.title);
+      if (fontsReady) {
+        gl.activeTexture(gl.TEXTURE1);
+        upload(gl, textTex, textCanvas);
+      }
+      live.current.onLayout(layout);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    // 제목 글꼴이 준비되면 그린다 (늦으면 1.5초 뒤 대체 글꼴로)
+    Promise.race([
+      Promise.all([
+        document.fonts.load(`italic 400 100px ${SERIF}`),
+        document.fonts.load(`500 100px ${SANS}`),
+      ]),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]).then(() => {
+      fontsReady = true;
+      resize();
+    });
+
+    let raf = 0;
+    let last = performance.now();
+    let t = 6; // 시작부터 방울이 흩어져 있게
+    let bgVersion = 0;
+    let bgMix = 0;
+    let textIn = -TEXT_DELAY_SECONDS / TEXT_IN_SECONDS; // 0이 될 때까지 기다렸다가 떠오른다
+    let revealStart = 0;
+    let done = false;
+
+    const frame = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      const p = live.current;
+
+      // 장면이 새로 복사됐으면 다시 올린다
+      if (introBackdrop.canvas && introBackdrop.version !== bgVersion) {
+        bgVersion = introBackdrop.version;
+        gl.activeTexture(gl.TEXTURE0);
+        upload(gl, bgTex, introBackdrop.canvas);
+      }
+      if (bgVersion) bgMix = Math.min(1, bgMix + dt / BG_FADE_SECONDS);
+      if (p.textIn && fontsReady) textIn = Math.min(1, textIn + dt / TEXT_IN_SECONDS);
+
+      let reveal = 0;
+      let revealT = 0;
+      if (p.reveal) {
+        if (!revealStart) {
+          revealStart = now;
+          gl.uniform2f(U.origin, p.reveal.x * dpr, (window.innerHeight - p.reveal.y) * dpr);
+        }
+        revealT = (now - revealStart) / 1000;
+        reveal = Math.min(revealT / p.revealSeconds, 1);
+      }
+
+      // 움직임 줄이기: 방울을 멈추고, 걷기 대신 전체를 흐리게 지운다
+      const speed = reduced ? 0 : 1 + 3 * reveal; // 걷는 동안 방울이 빨리 흘러내린다
+      t += dt * speed;
+
+      gl.uniform1f(U.t, t);
+      gl.uniform1f(U.bgMix, bgMix);
+      gl.uniform1f(U.textIn, easeOut(Math.max(textIn, 0)));
+      gl.uniform1f(U.reveal, reduced ? 0 : easeInOut(reveal));
+      gl.uniform1f(U.revealT, revealT);
+      gl.uniform1f(U.fade, reduced ? 1 - reveal : 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      if (p.reveal && reveal >= 1) {
+        if (!done) {
+          done = true;
+          p.onRevealDone();
+        }
+        return;
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />;
+}
