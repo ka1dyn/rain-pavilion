@@ -50,6 +50,9 @@ uniform float uTrailLen;     // 지나간 길 길이 (화면 높이 비율)
 uniform float uEdgeDark;     // 방울 가장자리 어둡기 (0 = 없음)
 uniform float uSpec;         // 반사광 세기
 uniform float uDropBright;   // 방울 안 밝기
+uniform float uEase;         // 멈출 때 감속 길이 (1 = 대칭, 클수록 천천히 멈춘다)
+uniform float uTail;         // 미끄러질 때 꼬리가 늘어나는 정도
+uniform float uBeads;        // 지나간 길에 떨어져 남는 방울 양 (0 ~ 1)
 
 out vec4 outColor;
 
@@ -93,6 +96,22 @@ float pathX(float y, vec3 n, float cw) {
   return (n.x - 0.5) * cw * 0.42 + w * cw * uWiggle * (n.z - 0.5);
 }
 
+// 한 회차(ph 0 → 1) 동안 방울이 화면에서 내려간 거리 (칸 단위, 0 → 1).
+// 붙어 있는 동안은 아주 조금 기어 내려가고(CREEP), 그 뒤 미끄러진다. 미끄러짐의 시작과 끝 속도가
+// 기어가는 속도와 같아서 화면에서 속도가 튀지 않는다 (예전에는 멈추는 순간 속도가 바로 0이 되어 툭 끊겼다).
+float fallD(float ph, float stick, float steps) {
+  const float CREEP = 0.03;
+  if (ph < stick) return CREEP * ph;
+  float u = (ph - stick) / (1.0 - stick);
+  // 멈칫: 2 ~ 4번에 나눠 내려간다. 마디마다 속도가 0 가까이 줄었다가 다시 붙는다
+  float e = fract(u * steps);
+  e = e * e * e * (e * (e * 6.0 - 15.0) + 10.0);
+  u = mix(u, (floor(u * steps) + e) / steps, uStutter);
+  // 빨리 출발하고 길게 감속한다
+  float k = 1.0 - pow(1.0 - u, uEase);
+  return CREEP * ph + (1.0 - CREEP) * k * k * (3.0 - 2.0 * k);
+}
+
 // 흘러내리는 방울 한 겹. xyz = 높이·기울기, w = 김이 걷힌 정도(지나간 길)
 vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float seed) {
   vec2 cs = 1.0 / cells;
@@ -107,6 +126,11 @@ vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float seed) {
   // 칸 안 좌표 (화면 높이 단위): x는 가운데가 0, y는 칸 바닥이 0
   vec2 st = vec2((fract(p.x * cells.x) - 0.5) * cs.x, fract(qy) * cs.y);
 
+  // 방울·꼬리·길·남은 방울은 모두 길 근처에만 있다. 길에서 먼 픽셀(대부분)은 바로 돌아간다
+  float rMax = rr.y;
+  float tx = abs(st.x - pathX(p.y, n, cs.x));
+  if (tx > rMax * 1.7 + cs.x * uWiggle) return vec4(0.0);
+
   // 칸은 아래로 v만큼 흐른다. 붙어 있는 동안 방울은 칸 안에서 거의 같은 속도로 올라가 화면에서는 멈춘 듯 보이고,
   // 나머지 동안 미끄러진다. 붙어 있는 시간은 회차마다 조금씩 다르고(uStickJit),
   // 미끄러질 때는 몇 번 멈칫거린다(uStutter). 어느 쪽도 회차 끝에서 자리가 이어지게 만들어 튀지 않는다.
@@ -114,45 +138,44 @@ vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float seed) {
   float ph = fract(cyc);
   float jit = h21(vec2(floor(cyc), col * 3.1 + row + seed));
   float stick = clamp(uStick + (jit - 0.5) * uStickJit, 0.3, 0.92);
-  float top = 0.1 + stick * 0.97;
-  float yl;
-  if (ph < stick) {
-    yl = 0.1 + ph * 0.97;
-  } else {
-    float u = smoothstep(stick, 1.0, ph);
-    float steps = 2.0 + floor(h21(vec2(jit, col)) * 3.0);   // 2 ~ 4번에 나눠 내려간다
-    float e = fract(u * steps);
-    e = e * e * e * (e * (e * 6.0 - 15.0) + 10.0);
-    float stepped = (floor(u * steps) + e) / steps;
-    yl = mix(top, 0.1, mix(u, stepped, uStutter));
-  }
+  float steps = 2.0 + floor(h21(vec2(jit, col)) * 3.0);
+  // 칸은 한 회차에 1칸 내려가고 방울은 fallD만큼 내려가므로, 칸 안 자리는 그 차이만큼 올라간다
+  float fall = fallD(ph, stick, steps);
+  float yl = 0.1 + ph - fall;
   float dy = yl * cs.y;
   float r = mix(rr.x, rr.y, m.z);
+  // 지금 속도 (평균 미끄럼 속도 = 1): 꼬리를 늘이는 데 쓴다
+  float vel = (fall - fallD(max(ph - 0.004, 0.0), stick, steps)) / 0.004 * (1.0 - stick);
+  float stretch = clamp(vel, 0.0, 1.5) * uTail;
 
   float above = st.y - dy;                                  // 방울보다 얼마나 위인가
   float sy = p.y - above;                                   // 방울의 화면 y
-  vec2 d = vec2(st.x - pathX(sy, n, cs.x), above);
-  d.y *= above < 0.0 ? 0.8 : 0.95;                          // 아래가 조금 무겁게 처진 모양
+  float px = pathX(sy, n, cs.x);
+  vec2 d = vec2(st.x - px, above);
+  d.y *= above < 0.0 ? 0.8 : mix(0.95, 0.72, min(stretch, 1.0));   // 아래는 무겁게 처지고, 빠를수록 위로 늘어난다
   vec3 drop = dome(d, r);
+  // 꼬리: 위쪽에 붙은 작은 언덕. 높이를 더하면 본체와 이어져 물방울 모양이 되고, 멈추면 본체 쪽으로 돌아온다
+  vec2 td = vec2(st.x - px, above - r * (0.45 + 0.75 * stretch));
+  drop += dome(td, r * mix(0.62, 0.5, min(stretch, 1.0)));
 
   // 지나간 길: 위로 갈수록 가늘고 마른다. 칸 위 끝에서는 사라진다
   float room = cs.y - dy;
   float taper = clamp(above / uTrailLen, 0.0, 1.0);
-  float tx = abs(st.x - pathX(p.y, n, cs.x));
   float trail = step(0.0, above)
               * (1.0 - taper)
               * smoothstep(r * mix(0.75, 0.3, taper), 0.0, tx)
               * smoothstep(room, room - 0.05, above);
 
-  // 길에 남은 작은 방울: 화면 y로 자리를 정해서 유리에 붙어 있다. 방울이 멀어질수록 작아진다(마른다)
+  // 길에 남은 작은 방울: 화면 y로 자리를 정해서 유리에 붙어 있다. 큰 방울 바로 뒤에서 생겨서
+  // 처음에는 본체와 높이가 더해져 붙어 있다가, 본체가 내려가면 떨어져 나간다. 멀어질수록 작아진다(마른다)
   float sp = r * 2.1;
   float seg = floor(p.y / sp);
   float by = (seg + 0.5) * sp;
   float bAbove = above - (p.y - by);
   float bk = h21(vec2(seg, col + seed * 13.0 + row));
   vec3 bead = vec3(0.0);
-  if (bk > 0.3 && bAbove > r * 1.3 && bAbove < room) {
-    float br = r * mix(0.24, 0.46, bk) * (1.0 - clamp(bAbove / 0.34, 0.0, 1.0))
+  if (bk > 1.0 - uBeads && bAbove > 0.0 && bAbove < room) {
+    float br = r * mix(0.3, 0.52, bk) * (1.0 - clamp(bAbove / 0.34, 0.0, 1.0))
              * smoothstep(room, room - 0.04, bAbove);
     vec2 bd = vec2(st.x - pathX(by, n, cs.x) - (bk - 0.5) * r * 0.5, p.y - by);
     bead = dome(bd, br);
