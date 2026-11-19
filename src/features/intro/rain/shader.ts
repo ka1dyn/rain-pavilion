@@ -1,10 +1,14 @@
 // 비 내리는 창 셰이더 (WebGL2). 직접 작성했다.
+// 기법 참고: rocksdanister/rain ("Heartfelt" by BigWings). 그 코드는 CC BY-NC-SA라 옮기지 않고 아이디어만 썼다.
+//   - 방울을 "높이"로 그려 더한 뒤 문턱으로 자른다 → 가까운 방울이 서로 붙는다.
+//   - 높이의 기울기 방향으로 배경을 비튼다 → 굴절. 기울기는 수식으로 한 번에 구해서 높이를 여러 번 구하지 않는다.
+//   - 방울은 멈칫 붙어 있다가 미끄러진다. 지나간 길은 김이 걷히고, 길에 남은 작은 방울은 유리에 고정돼 있다.
 //
 // 층:
-//   1. 흘러내리는 큰 방울 (세로 줄 두 겹). 지나간 자리에 작은 방울 자국과 김이 걷힌 길을 남긴다.
-//   2. 맺혔다 마르는 작은 방울 (격자 두 겹).
-//   3. 배경: 장면 한 장(uBg) + 제목(uText). 방울 안은 렌즈처럼 거꾸로·선명하게, 방울 밖은 김 서린 흐림.
-//   4. 걷기(uReveal): 누른 곳부터 물감 번지듯 유리가 걷히고 뒤의 실시간 장면이 보인다.
+//   1. 흘러내리는 방울 두 겹 (칸이 아래로 흐르고, 칸 안에서 방울이 그만큼 올라가면 화면에서는 멈춰 보인다)
+//   2. 맺혔다 마르는 작은 방울 (지나간 길에서는 닦여 없다)
+//   3. 유리 너머: 장면(uBg 선명 / uBgSoft 미리 흐림) + 제목(uText / uTextSoft)
+//   4. 걷기(uReveal): 누른 곳부터 물감 번지듯 유리가 걷히고 뒤의 실시간 장면이 보인다
 // 좌표 p: x는 0 ~ 가로세로비, y는 0 ~ 1 (아래가 0). 방울 크기는 화면 높이 기준이다.
 
 export const VERT = /* glsl */ `#version 300 es
@@ -16,15 +20,17 @@ export const FRAG = /* glsl */ `#version 300 es
 precision highp float;
 
 uniform vec2 uRes;
-uniform float uT;          // 방울 시간 (초, 걷는 동안 빨라진다)
-uniform sampler2D uBg;     // 장면
-uniform float uBgMix;      // 0 = 아직 장면 없음(남색), 1 = 장면
-uniform sampler2D uText;   // 제목 (흰 글자, 알파)
-uniform float uTextIn;     // 0 → 1: 김 너머로 흐릿하다가 선명해진다
-uniform float uReveal;     // 0 → 1: 유리가 걷힌다
-uniform float uRevealT;    // 걷기 시작부터 초 (번짐 가장자리 움직임)
-uniform vec2 uOrigin;      // 누른 곳 (px, 아래가 0)
-uniform float uFade;       // 움직임 줄이기: 걷기 대신 전체를 흐리게 지운다
+uniform float uT;            // 방울 시간 (초, 걷는 동안 빨라진다)
+uniform sampler2D uBg;       // 장면
+uniform sampler2D uBgSoft;   // 장면을 미리 흐리게 한 것 (김 너머)
+uniform float uBgMix;        // 0 = 아직 장면 없음(남색), 1 = 장면
+uniform sampler2D uText;     // 제목 (흰 글자, 알파)
+uniform sampler2D uTextSoft; // 제목을 미리 흐리게 한 것
+uniform float uTextIn;       // 0 → 1: 김 너머로 흐릿하다가 선명해진다
+uniform float uReveal;       // 0 → 1: 유리가 걷힌다
+uniform float uRevealT;      // 걷기 시작부터 초 (번짐 가장자리 움직임)
+uniform vec2 uOrigin;        // 누른 곳 (px, 아래가 0)
+uniform float uFade;         // 움직임 줄이기: 걷기 대신 전체를 흐리게 지운다
 
 out vec4 outColor;
 
@@ -32,6 +38,11 @@ float h21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
   return fract(p.x * p.y);
+}
+vec3 h32(vec2 p) {
+  vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yxz + 33.33);
+  return fract((q.xxy + q.yzz) * q.zyx);
 }
 
 float noise(vec2 p) {
@@ -46,63 +57,89 @@ float fbm(vec2 p) {
   return v;
 }
 
-// 흘러내리는 방울 한 줄 묶음. xy = 굴절 방향(방울 중심 → 픽셀, 반지름 1 기준), z = 방울 가림, w = 지나간 길(김 걷힘)
-vec4 runDrops(vec2 p, float cols, float t, float seed) {
-  float cw = 1.0 / cols;
-  float cx = floor(p.x / cw);
-  float n1 = h21(vec2(cx, seed));
-  float n2 = h21(vec2(cx, seed + 17.3));
-  float lx = (fract(p.x / cw) - 0.5) * cw;
-
-  float cyc = t * mix(0.045, 0.14, n2) + n1 * 7.0;
-  float k = floor(cyc);
-  float ph = fract(cyc);
-  float on = step(0.3, h21(vec2(cx, k + seed * 3.1)));   // 이번 회차에 쉬는 줄도 있다
-
-  // 멈칫거리며 내려온다 (위 화면 밖 → 아래 화면 밖)
-  float y = 1.12 - 1.3 * (ph + 0.045 * sin(ph * 24.0 + n1 * 6.28));
-  float r = mix(0.009, 0.018, h21(vec2(cx, k + seed + 9.0)));
-  float x = (h21(vec2(cx + 3.1, k + seed)) - 0.5) * cw * 0.45
-          + sin(p.y * 28.0 + n1 * 6.28 + k) * r * 0.35;
-
-  vec2 d = vec2(lx - x, (p.y - y) * 0.82);
-  d.x *= 1.0 + clamp(d.y / r, 0.0, 1.0) * 0.45;            // 위쪽이 조금 좁은 물방울 모양
-  float drop = smoothstep(r, r * 0.7, length(d)) * on;
-  vec2 off = d / r * drop;
-
-  // 지나간 길: 방울 위쪽, 폭은 반지름의 절반, 위로 갈수록 마른다
-  float above = p.y - y;
-  float len = 0.3;
-  float trail = step(0.0, above) * smoothstep(len, 0.0, above)
-              * smoothstep(r * 0.95, r * 0.2, abs(lx - x)) * on;
-
-  // 길에 남은 작은 방울
-  float sp = r * 2.3;
-  float seg = floor(above / sp);
-  float tr = r * 0.4 * (1.0 - clamp(above / len, 0.0, 1.0));
-  vec2 td = vec2(lx - x + (h21(vec2(cx, seg + k)) - 0.5) * r * 0.5,
-                 (fract(above / sp) - 0.5) * sp);
-  float tdrop = (tr > 1e-4 ? smoothstep(tr, tr * 0.6, length(td)) : 0.0) * trail
-              * step(h21(vec2(seg, cx + k)), 0.7);
-  off += td / max(tr, 1e-4) * tdrop;
-
-  return vec4(off, max(drop, tdrop), trail);
+// 방울 하나: 둥근 언덕의 높이(x)와 기울기(yz). d = 중심 → 픽셀 (화면 높이 단위), r = 반지름
+vec3 dome(vec2 d, float r) {
+  if (r < 1e-4) return vec3(0.0);
+  float l = length(d);
+  float u = l / r;
+  if (u >= 1.0) return vec3(0.0);
+  float h = 1.0 - u * u * (3.0 - 2.0 * u);
+  vec2 g = l > 1e-6 ? d / l * (-6.0 * u * (1.0 - u) / r) : vec2(0.0);
+  return vec3(h, g);
 }
 
-// 맺혔다가 마르는 작은 방울. xy = 굴절 방향, z = 가림
-vec3 beads(vec2 p, float t, float scale) {
-  vec2 st = p * scale;
-  vec2 id = floor(st);
-  vec2 f = fract(st) - 0.5;
-  float n = h21(id);
-  vec2 c = (vec2(h21(id + 1.3), h21(id + 7.1)) - 0.5) * 0.6;
-  float life = fract(t * 0.07 + n);
-  float grow = smoothstep(0.0, 0.12, life) * smoothstep(1.0, 0.55, life);
-  float r = mix(0.1, 0.27, h21(id + 3.7)) * grow * step(0.45, n);
-  if (r < 0.005) return vec3(0.0);   // 반지름 0이면 smoothstep 값이 정해지지 않는다
-  vec2 d = f - c;
-  float drop = smoothstep(r, r * 0.6, length(d));
-  return vec3(d / r * drop, drop);
+// 방울이 지나는 길 (유리에 고정): 칸 안의 자리 + 살짝 굽이친다
+float pathX(float y, vec3 n, float cw) {
+  float w = sin(y * 31.0 + n.y * 6.28 + sin(y * 17.0 + n.x * 6.28));
+  return (n.x - 0.5) * cw * 0.42 + w * cw * 0.12 * (n.z - 0.5);
+}
+
+// 흘러내리는 방울 한 겹. xyz = 높이·기울기, w = 김이 걷힌 정도(지나간 길)
+vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float seed) {
+  vec2 cs = 1.0 / cells;
+  float col = floor(p.x * cells.x);
+  float v = mix(0.16, 0.3, h21(vec2(col, seed)));           // 줄마다 속도가 다르다 (칸/초)
+  float qy = p.y * cells.y + t * v + h21(vec2(col, seed + 7.7)) * 9.0;
+  float row = floor(qy);
+  vec3 n = h32(vec2(col + seed * 31.0, row));
+  vec3 m = h32(vec2(row + seed, col * 1.7 + 4.0));
+  if (m.x < 0.3) return vec4(0.0);                          // 빈 칸
+
+  // 칸 안 좌표 (화면 높이 단위): x는 가운데가 0, y는 칸 바닥이 0
+  vec2 st = vec2((fract(p.x * cells.x) - 0.5) * cs.x, fract(qy) * cs.y);
+
+  // 칸은 아래로 v만큼 흐른다. 붙어 있는 동안 방울은 칸 안에서 거의 같은 속도로 올라가 화면에서는 멈춘 듯 보이고,
+  // 나머지 동안 한 번에 미끄러진다.
+  float ph = fract(t * v + m.y);
+  const float STICK = 0.82;
+  float top = 0.1 + STICK * 0.97;
+  float yl = ph < STICK ? 0.1 + ph * 0.97 : mix(top, 0.1, smoothstep(STICK, 1.0, ph));
+  float dy = yl * cs.y;
+  float r = mix(rr.x, rr.y, m.z);
+
+  float above = st.y - dy;                                  // 방울보다 얼마나 위인가
+  float sy = p.y - above;                                   // 방울의 화면 y
+  vec2 d = vec2(st.x - pathX(sy, n, cs.x), above);
+  d.y *= above < 0.0 ? 0.8 : 0.95;                          // 아래가 조금 무겁게 처진 모양
+  vec3 drop = dome(d, r);
+
+  // 지나간 길: 위로 갈수록 가늘고 마른다. 칸 위 끝에서는 사라진다
+  float room = cs.y - dy;
+  float taper = clamp(above / 0.26, 0.0, 1.0);
+  float tx = abs(st.x - pathX(p.y, n, cs.x));
+  float trail = step(0.0, above)
+              * (1.0 - taper)
+              * smoothstep(r * mix(0.75, 0.3, taper), 0.0, tx)
+              * smoothstep(room, room - 0.05, above);
+
+  // 길에 남은 작은 방울: 화면 y로 자리를 정해서 유리에 붙어 있다. 방울이 멀어질수록 작아진다(마른다)
+  float sp = r * 2.1;
+  float seg = floor(p.y / sp);
+  float by = (seg + 0.5) * sp;
+  float bAbove = above - (p.y - by);
+  float bk = h21(vec2(seg, col + seed * 13.0 + row));
+  vec3 bead = vec3(0.0);
+  if (bk > 0.3 && bAbove > r * 1.3 && bAbove < room) {
+    float br = r * mix(0.24, 0.46, bk) * (1.0 - clamp(bAbove / 0.34, 0.0, 1.0))
+             * smoothstep(room, room - 0.04, bAbove);
+    vec2 bd = vec2(st.x - pathX(by, n, cs.x) - (bk - 0.5) * r * 0.5, p.y - by);
+    bead = dome(bd, br);
+  }
+
+  return vec4(drop + bead, trail);
+}
+
+// 맺혔다가 마르는 작은 방울. 크기는 그대로이고 높이가 오르내려서, 문턱을 넘을 때 자라고 마를 때 줄어든다
+vec3 staticDrops(vec2 p, float t) {
+  const float G = 30.0;
+  vec2 q = p * G;
+  vec2 id = floor(q);
+  vec3 n = h32(id + 11.0);
+  vec2 c = (n.xy - 0.5) * 0.55;
+  float life = fract(t * 0.045 + n.z * 7.0);
+  float amp = smoothstep(0.0, 0.06, life) * smoothstep(1.0, 0.55, life) * step(0.55, fract(n.z * 13.7)) * mix(0.9, 1.5, n.y);
+  vec3 dd = dome((fract(q) - 0.5 - c) / G, mix(0.24, 0.44, n.x) / G);
+  return dd * amp;
 }
 
 vec3 night(vec2 uv) {
@@ -110,19 +147,19 @@ vec3 night(vec2 uv) {
   return c * (1.0 - 0.35 * length(uv - 0.5));
 }
 
-// 유리 너머: 장면 + 제목. lod가 클수록 흐리다
-vec3 behind(vec2 uv, float lod) {
-  vec3 bg = mix(night(uv), textureLod(uBg, uv, lod).rgb, uBgMix);
-  // 제목은 김 너머에서 초점이 맞아 온다: 처음엔 아주 흐리고, 나중엔 흐림이 장면의 1/3 정도
-  float tlod = lod * 0.35 + (1.0 - uTextIn) * 4.5;
-  float ta = textureLod(uText, uv, tlod).a * uTextIn;
-  return mix(bg, vec3(0.94, 0.93, 0.9), ta);
-}
+const vec3 INK = vec3(0.94, 0.93, 0.9);
 
-vec3 blurred(vec2 uv, float lod) {
-  vec2 px = lod * 1.6 / uRes;
-  return (behind(uv + vec2(px.x, px.y * 0.4), lod) + behind(uv - vec2(px.x, px.y * 0.4), lod)
-        + behind(uv + vec2(-px.x * 0.4, px.y), lod) + behind(uv + vec2(px.x * 0.4, -px.y), lod)) * 0.25;
+// 유리 너머, 선명하게 (방울 안과 길). 제목은 초점이 맞아 오는 동안 흐릿하다
+vec3 sharpAt(vec2 uv, float lod) {
+  vec3 bg = mix(night(uv), textureLod(uBg, uv, lod).rgb, uBgMix);
+  float ta = textureLod(uText, uv, lod * 0.5 + (1.0 - uTextIn) * 4.5).a * uTextIn;
+  return mix(bg, INK, ta);
+}
+// 유리 너머, 김 서린 흐림 (미리 흐리게 한 텍스처 한 번씩만 읽는다)
+vec3 softAt(vec2 uv) {
+  vec3 bg = mix(night(uv), textureLod(uBgSoft, uv, 0.0).rgb, uBgMix);
+  float ta = textureLod(uTextSoft, uv, (1.0 - uTextIn) * 3.0).a * uTextIn;
+  return mix(bg, INK, ta * 0.92);
 }
 
 void main() {
@@ -130,32 +167,36 @@ void main() {
   float aspect = uRes.x / uRes.y;
   vec2 p = vec2(uv.x * aspect, uv.y);
 
-  vec4 r1 = runDrops(p, 24.0, uT, 1.0);
-  vec4 r2 = runDrops(p, 13.0, uT * 0.85, 4.0);
-  vec3 b1 = beads(p, uT, 36.0);
-  vec3 b2 = beads(p * 1.6 + 3.1, uT * 1.3, 36.0);
+  vec4 l1 = runLayer(p, uT, vec2(8.0, 1.5), vec2(0.017, 0.027), 1.0);
+  vec4 l2 = runLayer(p, uT * 1.1, vec2(15.0, 2.6), vec2(0.010, 0.016), 5.0);
+  float clear = max(l1.w, l2.w);
+  vec3 s0 = staticDrops(p, uT) * (1.0 - clear);           // 방울이 지나간 길에서는 닦여 없다
 
-  vec2 off = r1.xy + r2.xy * 1.3 + b1.xy * 0.6 + b2.xy * 0.45;
-  float mask = max(max(r1.z, r2.z), max(b1.z, b2.z * 0.8));
-  float trail = max(r1.w, r2.w);
+  // 높이를 더해 문턱으로 자른다: 가까운 방울끼리는 붙는다. g = 잘린 높이의 기울기
+  vec3 hs = l1.xyz + l2.xyz + s0;
+  float k = clamp((hs.x - 0.3) / 0.7, 0.0, 1.0);
+  float c = k * k * (3.0 - 2.0 * k);
+  vec2 g = hs.yz * (6.0 * k * (1.0 - k) / 0.7);
 
-  // 김: 아래쪽이 조금 더 짙고, 방울이 지나간 길은 걷혀 있다
-  float fog = clamp(0.8 + 0.12 * (1.0 - uv.y) - trail * 0.42, 0.0, 1.0);
+  // 김: 아래쪽이 조금 짙고, 방울이 지나간 길은 걷혀 있다
+  float fog = clamp(0.9 + 0.08 * (1.0 - uv.y) - clear * 0.55, 0.0, 1.0);
+  vec3 glass = mix(sharpAt(uv, 1.2), softAt(uv), fog);
+  glass = mix(glass, glass * 0.84 + vec3(0.032, 0.038, 0.052), fog);   // 김은 빛을 흩어 뿌옇다
 
-  vec3 clear = behind(uv, 0.8);
-  vec3 misty = blurred(uv, 4.2);
-  vec3 base = mix(clear, misty, fog);
-  base = base * (1.0 - 0.22 * fog) + vec3(0.028, 0.034, 0.05) * fog;
+  vec3 col = glass;
+  float mask = smoothstep(0.0, 0.12, c);
+  if (mask > 0.0) {
+    // 방울 = 작은 렌즈: 기울기 반대쪽을 비춰서 바깥 풍경이 작고 거꾸로 맺힌다
+    vec2 ruv = uv - g * vec2(2.2e-4 / aspect, 2.2e-4);
+    vec3 N = normalize(vec3(-g * 0.004, 1.0));
+    vec3 drop = sharpAt(ruv, 0.3) * 1.15 + 0.03;
+    drop *= mix(0.62, 1.0, smoothstep(0.45, 0.85, N.z));          // 가장자리는 빛이 빠져 어둡다
+    float spec = pow(max(dot(N, normalize(vec3(-0.35, 0.65, 0.68))), 0.0), 40.0);
+    drop += spec * 0.5;                                         // 위쪽 빛 반사
+    col = mix(glass, drop, mask);
+  }
 
-  // 방울 = 작은 렌즈: 거꾸로, 조금 넓게, 선명하게 비친다
-  // 물방울은 주변보다 조금 밝다 (김이 없고 빛을 모은다)
-  vec3 lens = behind(uv - off * vec2(0.03 / aspect, 0.03), 0.3) * 1.25 + 0.025;
-  vec3 col = mix(base, lens, mask);
-  float l = length(off);
-  col *= 1.0 - 0.22 * smoothstep(0.6, 1.0, l) * mask;                       // 가장자리는 조금 어둡게
-  col += 0.22 * smoothstep(0.55, 0.95, dot(off, normalize(vec2(-0.45, 0.9)))) * mask;  // 위쪽 빛 반사
-
-  // 걷기: 누른 곳과 맥북 쪽에서 번짐이 퍼지고, 가장자리 안쪽은 조금 진하다 (InkReveal에서 옮김)
+  // 걷기: 누른 곳과 맥북 쪽에서 번짐이 퍼지고, 가장자리 안쪽은 조금 진하다
   float cover = 1.0;
   float rim = 0.0;
   if (uReveal > 0.0) {

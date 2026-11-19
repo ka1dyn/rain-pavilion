@@ -37,10 +37,11 @@ function drawTitle(
   h: number,
   dpr: number,
   title: RainGlassProps["title"],
-): TitleLayout {
+): TitleLayout & { size: number } {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d")!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const cssW = w / dpr;
   const cssH = h / dpr;
@@ -57,7 +58,29 @@ function drawTitle(
   ctx.font = `500 ${size2}px ${SANS}`;
   ctx.letterSpacing = `${-size2 * 0.02}px`;
   ctx.fillText(title.sans, cssW / 2, base2);
-  return { bottom: base2 + size2 * 0.28 };
+  return { bottom: base2 + size2 * 0.28, size: size1 * dpr };
+}
+
+// 김 너머로 보일 흐린 사본. 반 크기로 줄여 흐리게 그린다 (셰이더는 한 번만 읽으면 된다).
+// filter를 모르는 브라우저에서는 줄인 것만으로 조금 흐려진다.
+// base: 흐린 그림 아래에 원본을 먼저 깐다. blur는 가장자리를 투명하게 만들어서, 불투명한 장면은 그 틈을 원본으로 메운다
+function softCopy(
+  src: HTMLCanvasElement,
+  out: HTMLCanvasElement,
+  blurPx: number,
+  base: boolean,
+) {
+  const w = Math.max(1, Math.round(src.width / 2));
+  const h = Math.max(1, Math.round(src.height / 2));
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext("2d")!;
+  ctx.clearRect(0, 0, w, h);
+  if (base) ctx.drawImage(src, 0, 0, w, h);
+  ctx.filter = `blur(${blurPx}px)`;
+  ctx.drawImage(src, 0, 0, w, h);
+  ctx.filter = "none";
+  return out;
 }
 
 function makeTexture(gl: WebGL2RenderingContext) {
@@ -71,7 +94,13 @@ function makeTexture(gl: WebGL2RenderingContext) {
   return tex;
 }
 
-function upload(gl: WebGL2RenderingContext, tex: WebGLTexture, source: HTMLCanvasElement) {
+function upload(
+  gl: WebGL2RenderingContext,
+  unit: number,
+  tex: WebGLTexture,
+  source: HTMLCanvasElement,
+) {
+  gl.activeTexture(gl.TEXTURE0 + unit);
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); // 셰이더는 아래가 0
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -129,15 +158,17 @@ export default function RainGlass(props: RainGlassProps) {
       res: u("uRes"), t: u("uT"), bgMix: u("uBgMix"), textIn: u("uTextIn"),
       reveal: u("uReveal"), revealT: u("uRevealT"), origin: u("uOrigin"), fade: u("uFade"),
     };
-    gl.uniform1i(u("uBg"), 0);
-    gl.uniform1i(u("uText"), 1);
-    const bgTex = makeTexture(gl);
-    const textTex = makeTexture(gl);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, bgTex);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, textTex);
+    // 텍스처 자리: 0 장면, 1 제목, 2 흐린 장면, 3 흐린 제목
+    const names = ["uBg", "uText", "uBgSoft", "uTextSoft"];
+    const tex = names.map((name, i) => {
+      gl.uniform1i(u(name), i);
+      gl.activeTexture(gl.TEXTURE0 + i);
+      return makeTexture(gl);
+    });
+    const [bgTex, textTex, bgSoftTex, textSoftTex] = tex;
     const textCanvas = document.createElement("canvas");
+    const textSoft = document.createElement("canvas");
+    const bgSoft = document.createElement("canvas");
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let dpr = 1;
@@ -153,8 +184,8 @@ export default function RainGlass(props: RainGlassProps) {
       gl.uniform2f(U.res, w, h);
       const layout = drawTitle(textCanvas, w, h, dpr, live.current.title);
       if (fontsReady) {
-        gl.activeTexture(gl.TEXTURE1);
-        upload(gl, textTex, textCanvas);
+        upload(gl, 1, textTex, textCanvas);
+        upload(gl, 3, textSoftTex, softCopy(textCanvas, textSoft, layout.size * 0.035, false));
       }
       live.current.onLayout(layout);
     };
@@ -190,8 +221,8 @@ export default function RainGlass(props: RainGlassProps) {
       // 장면이 새로 복사됐으면 다시 올린다
       if (introBackdrop.canvas && introBackdrop.version !== bgVersion) {
         bgVersion = introBackdrop.version;
-        gl.activeTexture(gl.TEXTURE0);
-        upload(gl, bgTex, introBackdrop.canvas);
+        upload(gl, 0, bgTex, introBackdrop.canvas);
+        upload(gl, 2, bgSoftTex, softCopy(introBackdrop.canvas, bgSoft, 9, true));
       }
       if (bgVersion) bgMix = Math.min(1, bgMix + dt / BG_FADE_SECONDS);
       if (p.textIn && fontsReady) textIn = Math.min(1, textIn + dt / TEXT_IN_SECONDS);
