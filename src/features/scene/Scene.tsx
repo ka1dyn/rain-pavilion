@@ -7,6 +7,7 @@ import { AudioProvider } from "@/features/sounds/components/AudioProvider";
 import { BackgroundBGM } from "@/features/sounds/components/BackgroundBGM";
 import CameraControl from "./CameraControl";
 import Helpers from "./components/Helpers";
+import IntroCapture from "@/features/intro/rain/IntroCapture";
 import FrameDetector from "./components/FrameDetector";
 import { useOverlay, useReady, useStart, useDive } from "@/shared/stores";
 import { Post } from "./effects/Post";
@@ -70,6 +71,9 @@ export default function Scene() {
 
           <Models />
           <Lights />
+
+          {/* 인트로 배경(유리 너머 장면) 복사 */}
+          {!start && <IntroCapture />}
 
           {/* Scene Ready detection */}
           {!frameReady && <FrameDetector />}

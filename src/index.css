@@ -96,6 +96,37 @@
   border-radius: 2px;
 }
 
+/* 인트로 문구: 제목 뒤에 차례로 떠오른다 (Loading.tsx) */
+.intro-rise {
+  opacity: 0;
+  animation: introRise 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes introRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.intro-dots::after {
+  content: "";
+  display: inline-block;
+  width: 2.2em;
+  text-align: left;
+  animation: introDots 1.4s steps(4, end) infinite;
+}
+@keyframes introDots {
+  0% { content: ""; }
+  25% { content: "."; }
+  50% { content: ".."; }
+  75% { content: "..."; }
+}
+
 /* 가는 밑줄이 왼쪽에서 자라는 링크. position은 components 층에 둬서 Tailwind의 absolute가 이긴다 */
 @layer components {
   .home-link {
@@ -121,6 +152,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .intro-rise {
+    animation-duration: 0.01s;
+    animation-delay: 0s !important;
+  }
   .home-reveal,
   .home-scrim {
     transition-duration: 0.01s !important;
