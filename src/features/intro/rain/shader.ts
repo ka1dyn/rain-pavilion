@@ -32,6 +32,25 @@ uniform float uRevealT;      // 걷기 시작부터 초 (번짐 가장자리 움
 uniform vec2 uOrigin;        // 누른 곳 (px, 아래가 0)
 uniform float uFade;         // 움직임 줄이기: 걷기 대신 전체를 흐리게 지운다
 
+// 실험실에서 조절하는 값 (기본값은 lab/store.ts의 intro)
+uniform float uRunT;         // 흘러내리는 방울 시간 (속도 배율을 곱해 쌓은 값)
+uniform vec2 uCols;          // 큰 방울·작은 방울 줄 수 (화면 높이 1당)
+uniform vec2 uSize;          // 큰 방울·작은 방울 크기 배율
+uniform float uSpeedVar;     // 줄마다 속도 차이 (0 = 모두 같음)
+uniform float uStick;        // 한 번 도는 동안 붙어 있는 비율
+uniform float uStickJit;     // 붙어 있는 시간이 매번 달라지는 정도
+uniform float uStutter;      // 미끄러질 때 멈칫멈칫하는 정도
+uniform float uWiggle;       // 길이 굽이치는 정도
+uniform float uStaticAmt;    // 맺힌 작은 방울 양 (0 ~ 1)
+uniform float uStaticSize;   // 맺힌 작은 방울 크기 배율
+uniform float uRefract;      // 굴절 세기
+uniform float uFog;          // 김 짙기
+uniform float uTrailClear;   // 지나간 길에서 김이 걷히는 정도
+uniform float uTrailLen;     // 지나간 길 길이 (화면 높이 비율)
+uniform float uEdgeDark;     // 방울 가장자리 어둡기 (0 = 없음)
+uniform float uSpec;         // 반사광 세기
+uniform float uDropBright;   // 방울 안 밝기
+
 out vec4 outColor;
 
 float h21(vec2 p) {
@@ -71,14 +90,14 @@ vec3 dome(vec2 d, float r) {
 // 방울이 지나는 길 (유리에 고정): 칸 안의 자리 + 살짝 굽이친다
 float pathX(float y, vec3 n, float cw) {
   float w = sin(y * 31.0 + n.y * 6.28 + sin(y * 17.0 + n.x * 6.28));
-  return (n.x - 0.5) * cw * 0.42 + w * cw * 0.12 * (n.z - 0.5);
+  return (n.x - 0.5) * cw * 0.42 + w * cw * uWiggle * (n.z - 0.5);
 }
 
 // 흘러내리는 방울 한 겹. xyz = 높이·기울기, w = 김이 걷힌 정도(지나간 길)
 vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float seed) {
   vec2 cs = 1.0 / cells;
   float col = floor(p.x * cells.x);
-  float v = mix(0.16, 0.3, h21(vec2(col, seed)));           // 줄마다 속도가 다르다 (칸/초)
+  float v = 0.23 * (1.0 + uSpeedVar * (h21(vec2(col, seed)) * 2.0 - 1.0));   // 줄마다 속도가 다르다 (칸/초)
   float qy = p.y * cells.y + t * v + h21(vec2(col, seed + 7.7)) * 9.0;
   float row = floor(qy);
   vec3 n = h32(vec2(col + seed * 31.0, row));
@@ -89,11 +108,24 @@ vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float seed) {
   vec2 st = vec2((fract(p.x * cells.x) - 0.5) * cs.x, fract(qy) * cs.y);
 
   // 칸은 아래로 v만큼 흐른다. 붙어 있는 동안 방울은 칸 안에서 거의 같은 속도로 올라가 화면에서는 멈춘 듯 보이고,
-  // 나머지 동안 한 번에 미끄러진다.
-  float ph = fract(t * v + m.y);
-  const float STICK = 0.82;
-  float top = 0.1 + STICK * 0.97;
-  float yl = ph < STICK ? 0.1 + ph * 0.97 : mix(top, 0.1, smoothstep(STICK, 1.0, ph));
+  // 나머지 동안 미끄러진다. 붙어 있는 시간은 회차마다 조금씩 다르고(uStickJit),
+  // 미끄러질 때는 몇 번 멈칫거린다(uStutter). 어느 쪽도 회차 끝에서 자리가 이어지게 만들어 튀지 않는다.
+  float cyc = t * v + m.y;
+  float ph = fract(cyc);
+  float jit = h21(vec2(floor(cyc), col * 3.1 + row + seed));
+  float stick = clamp(uStick + (jit - 0.5) * uStickJit, 0.3, 0.92);
+  float top = 0.1 + stick * 0.97;
+  float yl;
+  if (ph < stick) {
+    yl = 0.1 + ph * 0.97;
+  } else {
+    float u = smoothstep(stick, 1.0, ph);
+    float steps = 2.0 + floor(h21(vec2(jit, col)) * 3.0);   // 2 ~ 4번에 나눠 내려간다
+    float e = fract(u * steps);
+    e = e * e * e * (e * (e * 6.0 - 15.0) + 10.0);
+    float stepped = (floor(u * steps) + e) / steps;
+    yl = mix(top, 0.1, mix(u, stepped, uStutter));
+  }
   float dy = yl * cs.y;
   float r = mix(rr.x, rr.y, m.z);
 
@@ -105,7 +137,7 @@ vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float seed) {
 
   // 지나간 길: 위로 갈수록 가늘고 마른다. 칸 위 끝에서는 사라진다
   float room = cs.y - dy;
-  float taper = clamp(above / 0.26, 0.0, 1.0);
+  float taper = clamp(above / uTrailLen, 0.0, 1.0);
   float tx = abs(st.x - pathX(p.y, n, cs.x));
   float trail = step(0.0, above)
               * (1.0 - taper)
@@ -137,8 +169,8 @@ vec3 staticDrops(vec2 p, float t) {
   vec3 n = h32(id + 11.0);
   vec2 c = (n.xy - 0.5) * 0.55;
   float life = fract(t * 0.045 + n.z * 7.0);
-  float amp = smoothstep(0.0, 0.06, life) * smoothstep(1.0, 0.55, life) * step(0.55, fract(n.z * 13.7)) * mix(0.9, 1.5, n.y);
-  vec3 dd = dome((fract(q) - 0.5 - c) / G, mix(0.24, 0.44, n.x) / G);
+  float amp = smoothstep(0.0, 0.06, life) * smoothstep(1.0, 0.55, life) * step(1.0 - uStaticAmt, fract(n.z * 13.7)) * mix(0.9, 1.5, n.y);
+  vec3 dd = dome((fract(q) - 0.5 - c) / G, mix(0.24, 0.44, n.x) * uStaticSize / G);
   return dd * amp;
 }
 
@@ -167,8 +199,8 @@ void main() {
   float aspect = uRes.x / uRes.y;
   vec2 p = vec2(uv.x * aspect, uv.y);
 
-  vec4 l1 = runLayer(p, uT, vec2(8.0, 1.5), vec2(0.017, 0.027), 1.0);
-  vec4 l2 = runLayer(p, uT * 1.1, vec2(15.0, 2.6), vec2(0.010, 0.016), 5.0);
+  vec4 l1 = runLayer(p, uRunT, vec2(uCols.x, 1.5), vec2(0.017, 0.027) * uSize.x, 1.0);
+  vec4 l2 = runLayer(p, uRunT * 1.1, vec2(uCols.y, 2.6), vec2(0.010, 0.016) * uSize.y, 5.0);
   float clear = max(l1.w, l2.w);
   vec3 s0 = staticDrops(p, uT) * (1.0 - clear);           // 방울이 지나간 길에서는 닦여 없다
 
@@ -179,7 +211,7 @@ void main() {
   vec2 g = hs.yz * (6.0 * k * (1.0 - k) / 0.7);
 
   // 김: 아래쪽이 조금 짙고, 방울이 지나간 길은 걷혀 있다
-  float fog = clamp(0.9 + 0.08 * (1.0 - uv.y) - clear * 0.55, 0.0, 1.0);
+  float fog = clamp(uFog + 0.08 * (1.0 - uv.y) - clear * uTrailClear, 0.0, 1.0);
   vec3 glass = mix(sharpAt(uv, 1.2), softAt(uv), fog);
   glass = mix(glass, glass * 0.84 + vec3(0.032, 0.038, 0.052), fog);   // 김은 빛을 흩어 뿌옇다
 
@@ -187,12 +219,12 @@ void main() {
   float mask = smoothstep(0.0, 0.12, c);
   if (mask > 0.0) {
     // 방울 = 작은 렌즈: 기울기 반대쪽을 비춰서 바깥 풍경이 작고 거꾸로 맺힌다
-    vec2 ruv = uv - g * vec2(2.2e-4 / aspect, 2.2e-4);
+    vec2 ruv = uv - g * vec2(uRefract / aspect, uRefract);
     vec3 N = normalize(vec3(-g * 0.004, 1.0));
-    vec3 drop = sharpAt(ruv, 0.3) * 1.15 + 0.03;
-    drop *= mix(0.62, 1.0, smoothstep(0.45, 0.85, N.z));          // 가장자리는 빛이 빠져 어둡다
+    vec3 drop = sharpAt(ruv, 0.3) * uDropBright + 0.03;
+    drop *= mix(1.0 - uEdgeDark, 1.0, smoothstep(0.45, 0.85, N.z));          // 가장자리는 빛이 빠져 어둡다
     float spec = pow(max(dot(N, normalize(vec3(-0.35, 0.65, 0.68))), 0.0), 40.0);
-    drop += spec * 0.5;                                         // 위쪽 빛 반사
+    drop += spec * uSpec;                                         // 위쪽 빛 반사
     col = mix(glass, drop, mask);
   }
 

@@ -117,6 +117,31 @@ export interface SceneLab {
   envIntensity: number;
 }
 
+// 인트로 유리창 셰이더 (intro/rain). 매 프레임 uniform으로 읽으므로 바꾸면 바로 보인다.
+export interface IntroLab {
+  bigCols: number; // 큰 방울 줄 수 (화면 높이 1당)
+  bigSize: number; // 큰 방울 크기 배율
+  smallCols: number; // 작은 흘러내리는 방울 줄 수
+  smallSize: number;
+  speed: number; // 흘러내리는 속도 배율
+  speedVar: number; // 줄마다 속도 차이 (0 = 모두 같음, 0.3 = ±30%)
+  stick: number; // 한 번 도는 동안 붙어 있는 비율 (클수록 오래 멈췄다 빨리 미끄러진다)
+  stickJitter: number; // 붙어 있는 시간이 매번 달라지는 정도
+  stutter: number; // 미끄러질 때 멈칫멈칫하는 정도 (0 = 한 번에 쭉)
+  wiggle: number; // 길이 굽이치는 정도 (줄 폭 비율)
+  staticAmount: number; // 맺힌 작은 방울 양 (0 ~ 1)
+  staticSize: number; // 맺힌 작은 방울 크기 배율
+  refract: number; // 굴절 세기 (×1e-4)
+  fog: number; // 김 짙기 (0 ~ 1)
+  trailClear: number; // 지나간 길에서 김이 걷히는 정도
+  trailLength: number; // 지나간 길 길이 (화면 높이 비율)
+  edgeDark: number; // 방울 가장자리 어둡기
+  spec: number; // 반사광 세기
+  dropBright: number; // 방울 안 밝기 배율
+  bgBlur: number; // 김 너머 장면 흐림 (반 크기 사본의 blur px)
+  textBlur: number; // 김 너머 제목 흐림 (글자 크기 비율)
+}
+
 export interface LabState {
   pause: boolean; // 캔버스가 완전히 가려진 동안(시작 화면, dive) 렌더 루프를 멈춘다
   tool: LabTool;
@@ -127,6 +152,7 @@ export interface LabState {
   models: Record<ModelKey, boolean>;
   screen: ScreenLab;
   scene: SceneLab;
+  intro: IntroLab;
 }
 
 // 기본값은 실제 사이트와 같게 둔다. 그래야 패널을 처음 열었을 때가 곧 기준 장면이다.
@@ -238,6 +264,29 @@ export const useLab = create<LabState>(() => ({
     lampPos: [0, 2.3, 0],
     hemiIntensity: 0.35,
     envIntensity: 0.12,
+  },
+  intro: {
+    bigCols: 8,
+    bigSize: 1,
+    smallCols: 15,
+    smallSize: 1,
+    speed: 1,
+    speedVar: 0.4,
+    stick: 0.8,
+    stickJitter: 0.4,
+    stutter: 0.55,
+    wiggle: 0.12,
+    staticAmount: 0.45,
+    staticSize: 1,
+    refract: 2.2,
+    fog: 0.9,
+    trailClear: 0.55,
+    trailLength: 0.26,
+    edgeDark: 0.38,
+    spec: 0.5,
+    dropBright: 1.15,
+    bgBlur: 9,
+    textBlur: 0.035,
   },
 }));
 
