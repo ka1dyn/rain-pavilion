@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { FRAG, VERT } from "./shader";
 import { introBackdrop } from "./backdrop";
+import { useLab } from "@/features/lab/store";
 
 // 인트로 화면 전체를 덮는 젖은 유리 (WebGL2 캔버스 하나).
 // 유리 너머에는 3D 장면 한 장(backdrop.ts)과 제목이 있다. 제목은 2D 캔버스에 그려 텍스처로 넣어서
@@ -157,6 +158,39 @@ export default function RainGlass(props: RainGlassProps) {
     const U = {
       res: u("uRes"), t: u("uT"), bgMix: u("uBgMix"), textIn: u("uTextIn"),
       reveal: u("uReveal"), revealT: u("uRevealT"), origin: u("uOrigin"), fade: u("uFade"),
+      runT: u("uRunT"), cols: u("uCols"), size: u("uSize"), speedVar: u("uSpeedVar"),
+      stick: u("uStick"), stickJit: u("uStickJit"), stutter: u("uStutter"), wiggle: u("uWiggle"),
+      staticAmt: u("uStaticAmt"), staticSize: u("uStaticSize"), refract: u("uRefract"),
+      fog: u("uFog"), trailClear: u("uTrailClear"), trailLen: u("uTrailLen"),
+      edgeDark: u("uEdgeDark"), spec: u("uSpec"), dropBright: u("uDropBright"),
+    };
+    // 실험실 값(기본값 = 실제 사이트)을 uniform으로 옮긴다. 값이 바뀐 프레임에만 다시 보낸다
+    let lastLab: ReturnType<typeof useLab.getState>["intro"] | null = null;
+    const applyLab = () => {
+      const L = useLab.getState().intro;
+      if (L === lastLab) return;
+      const blurChanged = lastLab && (L.bgBlur !== lastLab.bgBlur || L.textBlur !== lastLab.textBlur);
+      lastLab = L;
+      gl.uniform2f(U.cols, L.bigCols, L.smallCols);
+      gl.uniform2f(U.size, L.bigSize, L.smallSize);
+      gl.uniform1f(U.speedVar, L.speedVar);
+      gl.uniform1f(U.stick, L.stick);
+      gl.uniform1f(U.stickJit, L.stickJitter);
+      gl.uniform1f(U.stutter, L.stutter);
+      gl.uniform1f(U.wiggle, L.wiggle);
+      gl.uniform1f(U.staticAmt, L.staticAmount);
+      gl.uniform1f(U.staticSize, L.staticSize);
+      gl.uniform1f(U.refract, L.refract * 1e-4);
+      gl.uniform1f(U.fog, L.fog);
+      gl.uniform1f(U.trailClear, L.trailClear);
+      gl.uniform1f(U.trailLen, Math.max(L.trailLength, 0.01));
+      gl.uniform1f(U.edgeDark, L.edgeDark);
+      gl.uniform1f(U.spec, L.spec);
+      gl.uniform1f(U.dropBright, L.dropBright);
+      if (blurChanged) {
+        if (fontsReady) resize();
+        if (bgVersion) bgVersion = -1; // 다음 프레임에 흐린 장면을 다시 만든다
+      }
     };
     // 텍스처 자리: 0 장면, 1 제목, 2 흐린 장면, 3 흐린 제목
     const names = ["uBg", "uText", "uBgSoft", "uTextSoft"];
@@ -184,8 +218,9 @@ export default function RainGlass(props: RainGlassProps) {
       gl.uniform2f(U.res, w, h);
       const layout = drawTitle(textCanvas, w, h, dpr, live.current.title);
       if (fontsReady) {
+        const textBlur = useLab.getState().intro.textBlur;
         upload(gl, 1, textTex, textCanvas);
-        upload(gl, 3, textSoftTex, softCopy(textCanvas, textSoft, layout.size * 0.035, false));
+        upload(gl, 3, textSoftTex, softCopy(textCanvas, textSoft, layout.size * textBlur, false));
       }
       live.current.onLayout(layout);
     };
@@ -207,6 +242,7 @@ export default function RainGlass(props: RainGlassProps) {
     let raf = 0;
     let last = performance.now();
     let t = 6; // 시작부터 방울이 흩어져 있게
+    let runT = 6; // 흘러내리는 방울 시간. 속도 배율을 곱해 쌓아서, 속도를 바꿔도 방울이 튀지 않는다
     let bgVersion = 0;
     let bgMix = 0;
     let textIn = -TEXT_DELAY_SECONDS / TEXT_IN_SECONDS; // 0이 될 때까지 기다렸다가 떠오른다
@@ -222,7 +258,7 @@ export default function RainGlass(props: RainGlassProps) {
       if (introBackdrop.canvas && introBackdrop.version !== bgVersion) {
         bgVersion = introBackdrop.version;
         upload(gl, 0, bgTex, introBackdrop.canvas);
-        upload(gl, 2, bgSoftTex, softCopy(introBackdrop.canvas, bgSoft, 9, true));
+        upload(gl, 2, bgSoftTex, softCopy(introBackdrop.canvas, bgSoft, useLab.getState().intro.bgBlur, true));
       }
       if (bgVersion) bgMix = Math.min(1, bgMix + dt / BG_FADE_SECONDS);
       if (p.textIn && fontsReady) textIn = Math.min(1, textIn + dt / TEXT_IN_SECONDS);
@@ -241,8 +277,11 @@ export default function RainGlass(props: RainGlassProps) {
       // 움직임 줄이기: 방울을 멈추고, 걷기 대신 전체를 흐리게 지운다
       const speed = reduced ? 0 : 1 + 3 * reveal; // 걷는 동안 방울이 빨리 흘러내린다
       t += dt * speed;
+      runT += dt * speed * useLab.getState().intro.speed;
 
+      applyLab();
       gl.uniform1f(U.t, t);
+      gl.uniform1f(U.runT, runT);
       gl.uniform1f(U.bgMix, bgMix);
       gl.uniform1f(U.textIn, easeOut(Math.max(textIn, 0)));
       gl.uniform1f(U.reveal, reduced ? 0 : easeInOut(reveal));

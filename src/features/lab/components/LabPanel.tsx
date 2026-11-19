@@ -9,6 +9,39 @@ import { homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 export default function LabPanel() {
   // 주제별로 묶었다.
   const v = useControls({
+    // 인트로 동안 바로 보이도록 맨 위에 둔다. 값은 매 프레임 셰이더로 간다 (intro/rain/RainGlass.tsx)
+    "인트로 유리창": folder({
+      "흘러내림": folder({
+        "속도 배율": { value: 1, min: 0, max: 4, step: 0.05 },
+        "줄마다 속도 차이": { value: 0.4, min: 0, max: 0.9, step: 0.05 },
+        "붙어 있는 비율": { value: 0.8, min: 0.3, max: 0.92, step: 0.01 },
+        "멈춤 시간 흔들림": { value: 0.4, min: 0, max: 1, step: 0.05 },
+        "미끄러질 때 멈칫": { value: 0.55, min: 0, max: 1, step: 0.05 },
+        "길 굽이침": { value: 0.12, min: 0, max: 0.4, step: 0.01 },
+      }),
+      방울: folder({
+        "큰 방울 줄 수": { value: 8, min: 2, max: 20, step: 1 },
+        "큰 방울 크기": { value: 1, min: 0.4, max: 2, step: 0.05 },
+        "작은 방울 줄 수": { value: 15, min: 4, max: 40, step: 1 },
+        "작은 방울 크기": { value: 1, min: 0.4, max: 2, step: 0.05 },
+        "맺힌 방울 양": { value: 0.45, min: 0, max: 1, step: 0.05 },
+        "맺힌 방울 크기": { value: 1, min: 0.4, max: 2, step: 0.05 },
+      }),
+      "유리·빛": folder({
+        "굴절 (×1e-4)": { value: 2.2, min: 0, max: 8, step: 0.1 },
+        "김 짙기": { value: 0.9, min: 0, max: 1, step: 0.01 },
+        "길에서 김 걷힘": { value: 0.55, min: 0, max: 1, step: 0.05 },
+        "길 길이": { value: 0.26, min: 0.02, max: 0.6, step: 0.01 },
+        "가장자리 어둡기": { value: 0.38, min: 0, max: 0.9, step: 0.01 },
+        반사광: { value: 0.5, min: 0, max: 1.5, step: 0.05 },
+        "방울 밝기": { value: 1.15, min: 0.6, max: 1.6, step: 0.01 },
+        "장면 흐림 (px)": { value: 9, min: 0, max: 30, step: 0.5 },
+        "제목 흐림": { value: 0.035, min: 0, max: 0.12, step: 0.005 },
+      }),
+      "현재 값 콘솔에 출력": button(() =>
+        console.log("intro lab", JSON.stringify(useLab.getState().intro, null, 2)),
+      ),
+    }),
     모델: folder({
       "퍼걸러 (+물튀김)": true,
       "소품 (things)": true,
@@ -360,6 +393,29 @@ export default function LabPanel() {
         lampPos: v["등 위치"] as [number, number, number],
         hemiIntensity: v["하늘빛"],
         envIntensity: v["환경맵 세기"],
+      },
+      intro: {
+        speed: v["속도 배율"],
+        speedVar: v["줄마다 속도 차이"],
+        stick: v["붙어 있는 비율"],
+        stickJitter: v["멈춤 시간 흔들림"],
+        stutter: v["미끄러질 때 멈칫"],
+        wiggle: v["길 굽이침"],
+        bigCols: v["큰 방울 줄 수"],
+        bigSize: v["큰 방울 크기"],
+        smallCols: v["작은 방울 줄 수"],
+        smallSize: v["작은 방울 크기"],
+        staticAmount: v["맺힌 방울 양"],
+        staticSize: v["맺힌 방울 크기"],
+        refract: v["굴절 (×1e-4)"],
+        fog: v["김 짙기"],
+        trailClear: v["길에서 김 걷힘"],
+        trailLength: v["길 길이"],
+        edgeDark: v["가장자리 어둡기"],
+        spec: v.반사광,
+        dropBright: v["방울 밝기"],
+        bgBlur: v["장면 흐림 (px)"],
+        textBlur: v["제목 흐림"],
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
