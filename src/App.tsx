@@ -11,7 +11,7 @@ import { IS_LAB } from "@/features/lab/store";
 const LabPanel = lazy(() => import("@/features/lab/components/LabPanel"));
 
 function App() {
-  const start = useStart((state) => state.start);
+  const introDone = useStart((state) => state.introDone);
   const setFullscreen = useFullscreen((state) => state.setFullscreen);
 
   useEffect(() => {
@@ -41,7 +41,7 @@ function App() {
             )}
             <Overlay />
             <Scene />
-            {!start && <Loading />}
+            {!introDone && <Loading />}
           </>
         </Route>
       </div>

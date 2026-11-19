@@ -10,7 +10,7 @@ import { degToRad } from "three/src/math/MathUtils.js";
 import * as THREE from "three";
 import { type OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useFrame, useThree } from "@react-three/fiber";
-import { homePose } from "@/shared/hooks/useCameraAnim";
+import { homePose, isCameraMoving } from "@/shared/hooks/useCameraAnim";
 import { applyViewShift, homeShift, viewShift } from "@/shared/utils/viewShift";
 
 export default function CameraControl() {
@@ -82,7 +82,7 @@ export default function CameraControl() {
 
     if (type === OverlayTypes.NONE || type === OverlayTypes.HOME) {
       const controls = localControlRef.current;
-      if (!gsap.isTweening(camera.position) && controls) {
+      if (!isCameraMoving() && controls) {
         const home = homePose();
         camera.position.set(home.pos.x, home.pos.y, home.pos.z);
         controls.target.set(home.target.x, home.target.y, home.target.z);
