@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { IS_MSAA, useLab, type LabTool } from "../store";
 import { OverlayTypes, useCameraInit, useOverlay } from "@/shared/stores";
 import { homePose, overviewPosition } from "@/shared/hooks/useCameraAnim";
-import { homeShift, viewShift } from "@/shared/utils/viewShift";
+import { homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 
 // leva 패널 값을 실험실 스토어로 옮긴다. 장면 컴포넌트는 스토어만 읽는다.
 export default function LabPanel() {
@@ -242,6 +242,7 @@ export default function LabPanel() {
         camera.position.set(pos.x, pos.y, pos.z);
         controls.target.set(target.x, target.y, target.z);
         viewShift.value = homeShift(camera.aspect);
+        viewShift.y = homeShiftY(camera.aspect);
       } else return;
       controls.update();
     });

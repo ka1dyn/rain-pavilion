@@ -11,7 +11,13 @@ import * as THREE from "three";
 import { type OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useFrame, useThree } from "@react-three/fiber";
 import { homePose, isCameraMoving } from "@/shared/hooks/useCameraAnim";
-import { applyViewShift, homeShift, viewShift } from "@/shared/utils/viewShift";
+import { applyViewShift, homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
+import { homeMotion } from "@/shared/utils/homeMotion";
+
+// 홈 화면 움직임 크기: 마우스 시차(m), 호버 다가가기(화면까지 거리 비율), 호버 시야 넓히기(시야 이동을 푸는 비율)
+const HOME_PARALLAX = { x: 0.05, y: 0.025 };
+const HOME_FOCUS = 0.07;
+const HOME_OPEN = 0.45;
 
 export default function CameraControl() {
   const { size } = useThree(); // 현재 캔버스 크기를 가져옵니다.
@@ -88,6 +94,7 @@ export default function CameraControl() {
         controls.target.set(home.target.x, home.target.y, home.target.z);
         controls.update();
         viewShift.value = homeShift(size.width / size.height);
+        viewShift.y = homeShiftY(size.width / size.height);
       }
       return;
     }
@@ -104,10 +111,57 @@ export default function CameraControl() {
     });
   }, [pos, type, size]);
 
+  // 홈 화면의 작은 움직임: 마우스 시차, 호버하면 다가가기·시야 넓히기 (shared/utils/homeMotion.ts)
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      homeMotion.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      homeMotion.pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+    };
+    window.addEventListener("pointermove", onMove);
+    return () => window.removeEventListener("pointermove", onMove);
+  }, []);
+  const reducedMotion = useRef(
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const motionTmp = useRef({
+    forward: new THREE.Vector3(),
+    right: new THREE.Vector3(),
+    up: new THREE.Vector3(0, 1, 0),
+  });
+
   // 시야 이동(viewShift)을 카메라 투영에 반영한다. 값이 그대로면 아무것도 하지 않는다.
-  useFrame(({ size }) => {
+  useFrame(({ size }, delta) => {
     const camera = localCameraRef.current;
-    if (camera) applyViewShift(camera, size.width, size.height);
+    if (!camera) return;
+
+    const m = homeMotion;
+    const c = m.current;
+    const still = reducedMotion.current;
+    c.x = THREE.MathUtils.damp(c.x, still ? 0 : m.pointer.x, 2.5, delta);
+    c.y = THREE.MathUtils.damp(c.y, still ? 0 : m.pointer.y, 2.5, delta);
+    c.focus = THREE.MathUtils.damp(c.focus, m.focus, 3, delta);
+    c.open = THREE.MathUtils.damp(c.open, m.open, 3, delta);
+
+    const overlay = useOverlay.getState();
+    if (overlay.type === OverlayTypes.HOME && overlay.active && !isCameraMoving()) {
+      const { pos, target } = homePose();
+      const v = motionTmp.current;
+      v.forward.set(target.x - pos.x, target.y - pos.y, target.z - pos.z);
+      const dist = v.forward.length();
+      v.forward.divideScalar(dist || 1);
+      v.right.crossVectors(v.forward, v.up).normalize();
+      camera.position
+        .set(pos.x, pos.y, pos.z)
+        .addScaledVector(v.forward, dist * HOME_FOCUS * c.focus)
+        .addScaledVector(v.right, HOME_PARALLAX.x * c.x)
+        .addScaledVector(v.up, HOME_PARALLAX.y * c.y);
+      camera.lookAt(target.x, target.y, target.z);
+      const aspect = size.width / size.height;
+      viewShift.value = homeShift(aspect) * (1 - HOME_OPEN * c.open);
+      viewShift.y = homeShiftY(aspect) * (1 - HOME_OPEN * c.open);
+    }
+
+    applyViewShift(camera, size.width, size.height);
   });
 
   useEffect(() => {

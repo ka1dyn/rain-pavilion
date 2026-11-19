@@ -4,17 +4,20 @@ import GithubIcon from "../icons/github.svg?react";
 import AudioVisualizer from "./AudioVisualizer";
 import { useAudio, useFullscreen } from "@/shared/stores";
 import { useShallow } from "zustand/shallow";
+import { cn } from "@/shared/utils";
 
 interface LeftNavProps {
   fullActive?: boolean;
   githubActive?: boolean;
   soundActive?: boolean;
+  className?: string; // 기본 위치(오른쪽 위)를 바꿀 때
 }
 
 export default function RightNav({
   fullActive = true,
   githubActive = true,
   soundActive = true,
+  className,
 }: LeftNavProps) {
   const fullscreen = useFullscreen((state) => state.fullscreen);
   const { audioActive, setAudioActive } = useAudio(
@@ -41,7 +44,12 @@ export default function RightNav({
   };
 
   return (
-    <div className="absolute h-8 right-8 top-10 flex items-center gap-6 *:w-8">
+    <div
+      className={cn(
+        "absolute h-8 right-8 top-10 flex items-center gap-6 *:w-8",
+        className,
+      )}
+    >
       {/* Audio btn */}
       {soundActive && (
         <div

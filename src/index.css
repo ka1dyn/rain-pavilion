@@ -36,6 +36,114 @@
 @theme {
   --font-roboto: "Roboto Mono", sans-serif;
   --font-pretendard: "Pretendard", sans-serif;
+  --font-serif: "Instrument Serif", "Times New Roman", serif;
+}
+
+/*
+ * 홈 오버레이 등장·퇴장 (HomeOverlay.tsx)
+ * 루트의 data-home: pre(인트로, 아래에 대기) → in(보임) → out(왼쪽으로 빠짐) → in ...
+ * 요소마다 --i로 순서를 줘서 차례로 나타난다. filter(blur)는 바뀌는 동안에만 쓴다.
+ * 오버레이에 backdrop-filter는 쓰지 않는다 (뒤 캔버스가 매 프레임 바뀌어 비싸다, 아래 .screen-noblur 주석).
+ */
+.home-root {
+  --home-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.home-root[data-home="pre"],
+.home-root[data-home="out"] {
+  visibility: hidden;
+  transition: visibility 0s 0.6s;
+}
+.home-reveal {
+  transition:
+    opacity 0.9s var(--home-ease),
+    transform 0.9s var(--home-ease),
+    filter 0.9s var(--home-ease);
+  transition-delay: calc(var(--i, 0) * 80ms + 100ms);
+}
+[data-home="pre"] .home-reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  filter: blur(8px);
+}
+/* 숨은 요소는 눌리지 않게 (About을 열면 소개가, 닫으면 About이 숨는다) */
+[data-home="pre"] .home-reveal,
+[data-home="out"] .home-reveal,
+[data-home="pre"] .home-reveal *,
+[data-home="out"] .home-reveal * {
+  pointer-events: none;
+}
+[data-home="out"] .home-reveal {
+  opacity: 0;
+  transform: translateX(-28px);
+  filter: blur(6px);
+  transition-duration: 0.5s;
+  transition-delay: calc(var(--i, 0) * 25ms);
+}
+.home-scrim {
+  transition: opacity 1.2s var(--home-ease);
+}
+[data-home="pre"] .home-scrim,
+[data-home="out"] .home-scrim {
+  opacity: 0;
+  transition-duration: 0.6s;
+}
+
+/* 키보드 포커스는 얇은 테두리로만 보인다 */
+.home-root :is(button, a):focus-visible,
+.home-link:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.45);
+  outline-offset: 6px;
+  border-radius: 2px;
+}
+
+/* 가는 밑줄이 왼쪽에서 자라는 링크. position은 components 층에 둬서 Tailwind의 absolute가 이긴다 */
+@layer components {
+  .home-link {
+    position: relative;
+  }
+}
+.home-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  height: 1px;
+  width: 100%;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.5s var(--home-ease, ease);
+}
+.home-link:hover::after,
+.home-link[aria-current="true"]::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-reveal,
+  .home-scrim {
+    transition-duration: 0.01s !important;
+    transition-delay: 0s !important;
+  }
+}
+
+@theme {
+  --animate-hint: hint 6s ease-in-out forwards;
+  @keyframes hint {
+    0% {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    12%,
+    75% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 }
 
 @theme {
