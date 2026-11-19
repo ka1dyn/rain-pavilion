@@ -9,7 +9,9 @@ import { OrbitControls, PerspectiveCamera } from "@react-three/drei";
 import { degToRad } from "three/src/math/MathUtils.js";
 import * as THREE from "three";
 import { type OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
+import { homePose } from "@/shared/hooks/useCameraAnim";
+import { applyViewShift, homeShift, viewShift } from "@/shared/utils/viewShift";
 
 export default function CameraControl() {
   const { size } = useThree(); // 현재 캔버스 크기를 가져옵니다.
@@ -38,10 +40,10 @@ export default function CameraControl() {
     const camera = localCameraRef.current;
     if (!camera) return;
 
-    // Only the overview pose widens. NONE is the boot state, where the camera
-    // is still parked at the screen close-up.
+    // Only the overview (EXPLORE) pose widens. NONE (intro) and HOME share the
+    // home pose, which keeps BASE_FOV like the screen close-up.
     camera.fov =
-      typeRef.current === OverlayTypes.DEFAULT
+      typeRef.current === OverlayTypes.EXPLORE
         ? overviewFov(size.width / size.height)
         : BASE_FOV;
     camera.updateProjectionMatrix();
@@ -64,11 +66,12 @@ export default function CameraControl() {
   // prop would teleport the camera to the close-up pose even while in the
   // overview or mid-tween.
   //
-  // - NONE (boot): the camera is parked at the close-up, so follow `pos`
-  //   directly, unless startAnimation is already moving it.
+  // - NONE (intro) / HOME: the camera sits at the home pose, which is derived
+  //   from the screen pose, so re-place it whenever `pos` changes, unless a
+  //   tween (toHome) is already moving it. The view shift follows the aspect.
   // - SCREEN: ease to the re-fitted distance. Skip the run where only the type
-  //   flipped; entering the pose is screenAnimation's job.
-  // - DEFAULT: `pos` is irrelevant to the overview pose, leave the camera alone.
+  //   flipped; entering the pose is toScreen's job.
+  // - EXPLORE: `pos` is irrelevant to the overview pose, leave the camera alone.
   const posRef = useRef(pos);
   useEffect(() => {
     const camera = localCameraRef.current;
@@ -77,9 +80,14 @@ export default function CameraControl() {
 
     if (!camera) return;
 
-    if (type === OverlayTypes.NONE) {
-      if (!gsap.isTweening(camera.position)) {
-        camera.position.set(pos.x, pos.y, pos.z);
+    if (type === OverlayTypes.NONE || type === OverlayTypes.HOME) {
+      const controls = localControlRef.current;
+      if (!gsap.isTweening(camera.position) && controls) {
+        const home = homePose();
+        camera.position.set(home.pos.x, home.pos.y, home.pos.z);
+        controls.target.set(home.target.x, home.target.y, home.target.z);
+        controls.update();
+        viewShift.value = homeShift(size.width / size.height);
       }
       return;
     }
@@ -94,7 +102,13 @@ export default function CameraControl() {
       ease: GsapEase.POWER2_OUT,
       overwrite: "auto",
     });
-  }, [pos, type]);
+  }, [pos, type, size]);
+
+  // 시야 이동(viewShift)을 카메라 투영에 반영한다. 값이 그대로면 아무것도 하지 않는다.
+  useFrame(({ size }) => {
+    const camera = localCameraRef.current;
+    if (camera) applyViewShift(camera, size.width, size.height);
+  });
 
   useEffect(() => {
     setRefs({

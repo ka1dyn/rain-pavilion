@@ -3,6 +3,7 @@ import { scramble, TextScramble } from "./textScramble";
 import { useReady, useStart } from "@/shared/stores";
 import usePreloadImage from "@/shared/hooks/usePreloadImage";
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
+import useCameraAnim from "@/shared/hooks/useCameraAnim";
 
 export default function Loading() {
   const textRef1 = useRef<HTMLDivElement>(null!);
@@ -21,8 +22,12 @@ export default function Loading() {
     PUBLIC_IMAGES.FOLDER,
   ]);
 
+  const { enterHome } = useCameraAnim();
+
+  // 카메라는 이미 홈 자세에 있다. 누르는 즉시 홈 화면이 조작 가능해진다
   const btnClick = () => {
     setStart(true);
+    enterHome();
   };
 
   useEffect(() => {

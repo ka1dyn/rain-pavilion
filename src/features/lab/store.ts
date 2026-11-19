@@ -52,6 +52,10 @@ export interface SceneLab {
   camAngle: number; // 전체 장면 카메라: 퍼걸러 중심 방위 (°, atan2(z, x))
   camHeight: number; // 높이 (m)
   camDistance: number; // 타깃(0, 1, 0)까지 거리 (m, 조작 상한 10)
+  homeAngle: number; // 홈 카메라: 맥북 화면 정면에서 돌린 방위 (°)
+  homeDistance: number; // 화면 중심까지 수평 거리 (m)
+  homeLift: number; // 화면 중심보다 높은 정도 (m)
+  homeShift: number; // 시야를 옮겨 맥북을 오른쪽으로 보내는 양 (화면 너비 비율, 0 = 가운데)
   moonAz: number; // 달 방위 (°)
   moonEl: number; // 달 고도 (°)
   starDensity: number;
@@ -173,6 +177,10 @@ export const useLab = create<LabState>(() => ({
     camAngle: 65.7,
     camHeight: 1.55,
     camDistance: 9.9,
+    homeAngle: 35,
+    homeDistance: 1.7,
+    homeLift: 0.35,
+    homeShift: 0.2,
     moonAz: -143,
     moonEl: 18.5,
     starDensity: 1,

@@ -2,7 +2,8 @@ import { Leva, button, folder, useControls } from "leva";
 import { useEffect } from "react";
 import { IS_MSAA, useLab, type LabTool } from "../store";
 import { OverlayTypes, useCameraInit, useOverlay } from "@/shared/stores";
-import { overviewPosition } from "@/shared/hooks/useCameraAnim";
+import { homePose, overviewPosition } from "@/shared/hooks/useCameraAnim";
+import { homeShift, viewShift } from "@/shared/utils/viewShift";
 
 // leva 패널 값을 실험실 스토어로 옮긴다. 장면 컴포넌트는 스토어만 읽는다.
 export default function LabPanel() {
@@ -68,6 +69,10 @@ export default function LabPanel() {
       "카메라 방위 (°)": { value: 65.7, min: 0, max: 120, step: 0.5 },
       "카메라 높이 (m)": { value: 1.55, min: 0.6, max: 4, step: 0.05 },
       "카메라 거리 (m)": { value: 9.9, min: 4, max: 10, step: 0.05 },
+      "홈 방위 (°)": { value: 35, min: -60, max: 60, step: 0.5 },
+      "홈 거리 (m)": { value: 1.7, min: 0.8, max: 6, step: 0.05 },
+      "홈 높이 (m)": { value: 0.35, min: -0.3, max: 1.5, step: 0.01 },
+      "홈 시야 이동": { value: 0.2, min: 0, max: 0.4, step: 0.005 },
       "달 방위 (°)": { value: -143, min: -180, max: 180, step: 0.5 },
       "달 고도 (°)": { value: 18.5, min: 5, max: 70, step: 0.5 },
     }),
@@ -209,24 +214,35 @@ export default function LabPanel() {
     window.location.replace(url.toString());
   }, [msaa]);
 
-  // 카메라 슬라이더는 전체 장면(overview) 상태일 때 바로 카메라에 반영한다
-  // (시작·복귀 애니메이션은 같은 값을 overviewPosition()에서 읽는다)
+  // 카메라 슬라이더는 그 자세(전체 장면 = EXPLORE, 홈 = NONE·HOME)에 있을 때 바로 카메라에 반영한다
+  // (이동 애니메이션은 같은 값을 overviewPosition(), homePose()에서 읽는다)
   const camKey = [
     v["카메라 방위 (°)"],
     v["카메라 높이 (m)"],
     v["카메라 거리 (m)"],
+    v["홈 방위 (°)"],
+    v["홈 거리 (m)"],
+    v["홈 높이 (m)"],
+    v["홈 시야 이동"],
   ].join();
   useEffect(() => {
     // 스토어가 갱신된 다음 프레임에 적용한다
     const id = requestAnimationFrame(() => {
       const { cameraRef, controlRef } = useCameraInit.getState();
-      if (useOverlay.getState().type !== OverlayTypes.DEFAULT) return;
+      const type = useOverlay.getState().type;
       const camera = cameraRef?.current;
       const controls = controlRef?.current;
       if (!camera || !controls) return;
-      const p = overviewPosition();
-      camera.position.set(p.x, p.y, p.z);
-      controls.target.set(0, 1, 0);
+      if (type === OverlayTypes.EXPLORE) {
+        const p = overviewPosition();
+        camera.position.set(p.x, p.y, p.z);
+        controls.target.set(0, 1, 0);
+      } else if (type === OverlayTypes.NONE || type === OverlayTypes.HOME) {
+        const { pos, target } = homePose();
+        camera.position.set(pos.x, pos.y, pos.z);
+        controls.target.set(target.x, target.y, target.z);
+        viewShift.value = homeShift(camera.aspect);
+      } else return;
       controls.update();
     });
     return () => cancelAnimationFrame(id);
@@ -281,6 +297,10 @@ export default function LabPanel() {
         camAngle: v["카메라 방위 (°)"],
         camHeight: v["카메라 높이 (m)"],
         camDistance: v["카메라 거리 (m)"],
+        homeAngle: v["홈 방위 (°)"],
+        homeDistance: v["홈 거리 (m)"],
+        homeLift: v["홈 높이 (m)"],
+        homeShift: v["홈 시야 이동"],
         moonAz: v["달 방위 (°)"],
         moonEl: v["달 고도 (°)"],
         starDensity: v["별 밀도"],

@@ -9,7 +9,6 @@ import CameraControl from "./CameraControl";
 import Helpers from "./components/Helpers";
 import FrameDetector from "./components/FrameDetector";
 import { useOverlay, useReady, useStart, useDive } from "@/shared/stores";
-import StartAnimation from "@/features/intro/StartAnimation";
 import { Post } from "./effects/Post";
 import { IS_LAB, IS_MSAA, useLab } from "@/features/lab/store";
 
@@ -68,7 +67,6 @@ export default function Scene() {
           <color attach="background" args={["#0f0f0f"]} />
           <BackgroundBGM />
           <CameraControl />
-          <StartAnimation />
 
           <Models />
           <Lights />
