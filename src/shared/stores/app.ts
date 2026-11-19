@@ -1,8 +1,10 @@
 import { create } from "zustand";
 
 export interface StartType {
-  start: boolean;
+  start: boolean; // 인트로에서 start를 눌렀다 (3D 루프·소리 시작)
+  introDone: boolean; // 인트로 전환(물감 번짐)까지 끝나 인트로 화면을 내렸다
   setStart: (newStart: boolean) => void;
+  setIntroDone: (newState: boolean) => void;
 }
 
 export interface ReadyType {
@@ -16,8 +18,12 @@ export interface ReadyType {
 
 export const useStart = create<StartType>((set) => ({
   start: false,
+  introDone: false,
   setStart: (newStart: boolean) => {
     set({ start: newStart });
+  },
+  setIntroDone: (newState: boolean) => {
+    set({ introDone: newState });
   },
 }));
 

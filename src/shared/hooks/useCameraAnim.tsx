@@ -52,6 +52,17 @@ interface Move {
   onComplete: () => void;
 }
 
+// 먼 이동을 돌아서 할 때의 중심(퍼걸러 중심 = 전체 장면 타깃), 기준 거리, 가운데에서 떠오르는 높이
+const ARC_PIVOT = { x: 0, z: 0 };
+const ARC_MIN_DISTANCE = 3;
+const ARC_LIFT = 0.6;
+
+// 지금 움직이는 카메라 타임라인. 새 이동이 시작되면 이전 것을 멈춘다.
+// gsap.isTweening()은 타임라인 안의 tween이 첫 프레임을 그리기 전에는 false라서 쓰지 않는다
+// (그 사이 CameraControl이 카메라를 홈 자세로 순간이동시켰다).
+let currentMove: gsap.core.Timeline | null = null;
+export const isCameraMoving = () => !!currentMove && currentMove.progress() < 1;
+
 // 카메라 위치·타깃·FOV·시야 이동을 한 타임라인으로 옮긴다.
 function move({ pos, target, fov, shift, duration, ease, onComplete }: Move) {
   const { cameraRef, controlRef } = useCameraInit.getState();
@@ -62,8 +73,47 @@ function move({ pos, target, fov, shift, duration, ease, onComplete }: Move) {
     return;
   }
 
-  const tl = gsap.timeline({ onComplete });
-  tl.to(camera.position, { ...pos, duration, ease }, 0);
+  currentMove?.kill();
+  const tl = gsap.timeline({
+    onComplete: () => {
+      if (currentMove === tl) currentMove = null;
+      onComplete();
+    },
+  });
+  currentMove = tl;
+  const from = camera.position.clone();
+  if (Math.hypot(pos.x - from.x, pos.z - from.z) < ARC_MIN_DISTANCE) {
+    tl.to(camera.position, { ...pos, duration, ease }, 0);
+  } else {
+    // 먼 이동(홈 ↔ 탐험)은 직선 대신 퍼걸러 중심을 돌아서 온다. 직선이면 블라인드를 뚫고 지나간다.
+    // 방위·반지름·높이를 따로 보간하고, 가운데쯤 살짝 떠오른다.
+    const a0 = Math.atan2(from.z - ARC_PIVOT.z, from.x - ARC_PIVOT.x);
+    let a1 = Math.atan2(pos.z - ARC_PIVOT.z, pos.x - ARC_PIVOT.x);
+    if (a1 - a0 > Math.PI) a1 -= 2 * Math.PI;
+    if (a0 - a1 > Math.PI) a1 += 2 * Math.PI;
+    const r0 = Math.hypot(from.x - ARC_PIVOT.x, from.z - ARC_PIVOT.z);
+    const r1 = Math.hypot(pos.x - ARC_PIVOT.x, pos.z - ARC_PIVOT.z);
+    const k = { p: 0 };
+    tl.to(
+      k,
+      {
+        p: 1,
+        duration,
+        ease,
+        onUpdate: () => {
+          const p = k.p;
+          const a = a0 + (a1 - a0) * p;
+          const r = r0 + (r1 - r0) * p;
+          camera.position.set(
+            ARC_PIVOT.x + r * Math.cos(a),
+            from.y + (pos.y - from.y) * p + ARC_LIFT * Math.sin(Math.PI * p),
+            ARC_PIVOT.z + r * Math.sin(a),
+          );
+        },
+      },
+      0,
+    );
+  }
   tl.to(
     controls.target,
     { ...target, duration, ease, onUpdate: () => controls.update() },
