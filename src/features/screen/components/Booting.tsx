@@ -1,9 +1,10 @@
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
-import { useReady, useStart } from "@/shared/stores";
+import { useReady } from "@/shared/stores";
 import { useEffect, useState } from "react";
 
 export default function Booting() {
-  const start = useStart((state) => state.start);
+  // 인트로를 보는 동안 부팅을 끝내 둔다: start를 기다리지 않고 장면의 첫 프레임이 그려지면 시작한다
+  const frameReady = useReady((state) => state.frameReady);
   const [booting, setBooting] = useState<boolean>(false);
   const [fill, setFill] = useState<boolean>(false);
   const [done, setDone] = useState<boolean>(false);
@@ -32,10 +33,10 @@ export default function Booting() {
   }, [booting]);
 
   useEffect(() => {
-    if (!start) return;
+    if (!frameReady) return;
 
     setTimeout(bootingStart, 1000);
-  }, [start]);
+  }, [frameReady]);
 
   return (
     <div className="w-full h-full bg-black flex justify-center items-center">

@@ -208,7 +208,7 @@ export default function Screen({ ...props }: screenProps) {
 
     const { dive } = useDive.getState();
     const overlay = useOverlay.getState();
-    // 화면 모드는 카메라가 화면 앞에 거의 도착했을 때부터 (도착하면 screenAnimation의 onComplete가 active를 켠다).
+    // 화면 모드는 카메라가 화면 앞에 거의 도착했을 때부터 (도착하면 toScreen의 onComplete가 active를 켠다).
     // 날아가는 동안에는 3D 변환이 매 프레임 바뀌어 DOM이 비싸므로 대체 그림을 그린다.
     // 도착한 뒤에 바꾸면 멈춘 다음 화면이 한 번 더 바뀌어 어색하므로, 도착 직전에 바꿔 겹쳐 바뀌는 시간이 도착과 함께 끝나게 한다.
     let screenMode = false;

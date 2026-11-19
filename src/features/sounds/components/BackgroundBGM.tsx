@@ -38,7 +38,7 @@ export function BackgroundBGM() {
     if (audioActive) {
       fadeInAndPlay(rainSound.current, 1, rain);
 
-      if (type == OverlayTypes.DEFAULT) {
+      if (type === OverlayTypes.HOME || type === OverlayTypes.EXPLORE) {
         fadeInAndPlay(bgSound.current, 1, music);
       }
     } else {
@@ -56,7 +56,7 @@ export function BackgroundBGM() {
   useEffect(() => {
     if (!bgReady || !start) return;
 
-    if (type == OverlayTypes.DEFAULT && audioActive) {
+    if ((type === OverlayTypes.HOME || type === OverlayTypes.EXPLORE) && audioActive) {
       fadeInAndPlay(bgSound.current, 1, music);
     } else if (type == OverlayTypes.SCREEN) {
       fadeOutAndPause(bgSound.current);

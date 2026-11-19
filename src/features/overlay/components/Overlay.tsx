@@ -5,22 +5,61 @@ import RightNav from "./RightNav";
 import RadioNav from "./RadioNav";
 import useCameraAnim from "@/shared/hooks/useCameraAnim";
 
-interface DefaultOverlayProps {
+interface HomeOverlayProps {
   screenClick: () => void;
+  exploreClick: () => void;
+}
+
+interface ExploreOverlayProps {
+  screenClick: () => void;
+  homeClick: () => void;
 }
 
 interface ScreenOverlayProps {
   backClick: () => void;
 }
 
-function DefaultOverlay({ screenClick }: DefaultOverlayProps) {
+// 홈(첫 화면). 디자인은 다음 단계에서 다시 한다 (지금은 흐름 확인용 배치)
+function HomeOverlay({ screenClick, exploreClick }: HomeOverlayProps) {
+  return (
+    <div>
+      <RightNav />
+      <RadioNav />
+
+      <div className="absolute left-[8vw] top-1/2 -translate-y-1/2 flex flex-col gap-6 text-[#e5e5e5] animate-slide-up">
+        <p className="text-sm tracking-[0.2em] text-[#a3a3a3]">KA1DYN'S WORKSPACE</p>
+        <h1 className="text-6xl font-light">Rain Pavilion</h1>
+        <div className="flex gap-8 text-lg">
+          <button
+            className="pointer-events-auto cursor-pointer hover:text-white text-[#c9c9c9]"
+            onClick={screenClick}
+          >
+            {"projects >"}
+          </button>
+          <button
+            className="pointer-events-auto cursor-pointer hover:text-white text-[#c9c9c9]"
+            onClick={exploreClick}
+          >
+            {"explore >"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ExploreOverlay({ screenClick, homeClick }: ExploreOverlayProps) {
   return (
     <div>
       {/* Left nav */}
       <RightNav />
 
-      {/* Right nav */}
-      <RadioNav />
+      <button
+        className="absolute top-10 left-10 text-xl lg:text-2xl text-[#c9c9c9] font-medium animate-slide-up pointer-events-auto cursor-pointer hover:text-white"
+        onClick={homeClick}
+      >
+        {"< home"}
+      </button>
 
       {/* Screen btn */}
       <button
@@ -103,38 +142,26 @@ function ScreenOverlay({ backClick }: ScreenOverlayProps) {
 }
 
 export default function Overlay() {
-  const { active, type, setType, setActive } = useOverlay(
+  const { active, type } = useOverlay(
     useShallow((state) => ({
       active: state.active,
       type: state.type,
-      setType: state.setType,
-      setActive: state.setActive,
     })),
   );
-  const { screenAnimation, backAnimation } = useCameraAnim();
-
-  const screenClick = () => {
-    setActive(false);
-    setType(OverlayTypes.SCREEN);
-    screenAnimation();
-  };
-
-  const backClick = () => {
-    setActive(false);
-    setType(OverlayTypes.DEFAULT);
-    backAnimation();
-  };
+  const { toHome, toExplore, toScreen, back } = useCameraAnim();
 
   const RenderOverlay = useMemo(() => {
     switch (type) {
-      case OverlayTypes.DEFAULT:
-        return <DefaultOverlay screenClick={screenClick} />;
+      case OverlayTypes.HOME:
+        return <HomeOverlay screenClick={toScreen} exploreClick={toExplore} />;
+      case OverlayTypes.EXPLORE:
+        return <ExploreOverlay screenClick={toScreen} homeClick={toHome} />;
       case OverlayTypes.SCREEN:
-        return <ScreenOverlay backClick={backClick} />;
+        return <ScreenOverlay backClick={back} />;
       default:
         return null;
     }
-  }, [type, screenClick]);
+  }, [type, toHome, toExplore, toScreen, back]);
 
   return (
     <div className="absolute w-full h-screen pointer-events-none z-10000000">
