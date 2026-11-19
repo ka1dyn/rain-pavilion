@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import gsap from "gsap";
 import { BASE_FOV } from "../constants/camera";
 import { overviewFov } from "../utils/cameraFit";
-import { homeShift, viewShift } from "../utils/viewShift";
+import { homeShift, homeShiftY, viewShift } from "../utils/viewShift";
 import { useLab } from "@/features/lab/store";
 
 // 전체 장면(overview) 카메라 위치. 실험실 "카메라" 값(퍼걸러 중심 방위·높이·거리)으로 정한다.
@@ -47,6 +47,7 @@ interface Move {
   target: Wpos;
   fov: number;
   shift: number;
+  shiftY?: number;
   duration: number;
   ease: GsapEase;
   onComplete: () => void;
@@ -64,7 +65,7 @@ let currentMove: gsap.core.Timeline | null = null;
 export const isCameraMoving = () => !!currentMove && currentMove.progress() < 1;
 
 // 카메라 위치·타깃·FOV·시야 이동을 한 타임라인으로 옮긴다.
-function move({ pos, target, fov, shift, duration, ease, onComplete }: Move) {
+function move({ pos, target, fov, shift, shiftY = 0, duration, ease, onComplete }: Move) {
   const { cameraRef, controlRef } = useCameraInit.getState();
   const camera = cameraRef?.current;
   const controls = controlRef?.current;
@@ -124,7 +125,7 @@ function move({ pos, target, fov, shift, duration, ease, onComplete }: Move) {
     { fov, duration, ease, onUpdate: () => camera.updateProjectionMatrix() },
     0,
   );
-  tl.to(viewShift, { value: shift, duration, ease }, 0);
+  tl.to(viewShift, { value: shift, y: shiftY, duration, ease }, 0);
 }
 
 export default function useCameraAnim() {
@@ -149,6 +150,7 @@ export default function useCameraAnim() {
       ...home,
       fov: BASE_FOV,
       shift: camera ? homeShift(camera.aspect) : 0,
+      shiftY: camera ? homeShiftY(camera.aspect) : 0,
       duration: from === OverlayTypes.SCREEN ? 2 : 2.5,
       ease: GsapEase.POWER3_INOUT,
       onComplete: () => useOverlay.getState().setActive(true),

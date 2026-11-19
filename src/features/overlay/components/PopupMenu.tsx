@@ -4,11 +4,13 @@ import { Slider } from "@/shared/components/ui/slider";
 import VolumeupIcon from "../icons/volumeup.svg?react";
 import VolumeoffIcon from "../icons/volumeoff.svg?react";
 import RefreshIcon from "../icons/refresh.svg?react";
+import { cn } from "@/shared/utils";
 
 const tweak = "flex font-bold items-center text-[12px] text-[#a3a3a3] gap-5";
 const tweak_name = "w-20 text-left";
 
-export default function PopupMenu() {
+// className: 기본은 버튼 아래에 뜬다. 홈 하단 줄처럼 위로 띄울 때 위치를 바꾼다
+export default function PopupMenu({ className }: { className?: string }) {
   const { music, rain, setMusic, setRain } = useSoundVol(
     useShallow((state) => ({
       ...state,
@@ -28,7 +30,10 @@ export default function PopupMenu() {
 
   return (
     <div
-      className="absolute bg-[#0000002d] bottom-0 left-0 translate-y-[calc(100%+20px)] cursor-default flex flex-col justify-center gap-6 pt-5 px-6 pb-7"
+      className={cn(
+        "absolute bg-[#0000002d] bottom-0 left-0 translate-y-[calc(100%+20px)] cursor-default flex flex-col justify-center gap-6 pt-5 px-6 pb-7",
+        className,
+      )}
       onClick={(e) => e.stopPropagation()}
     >
       <div>
