@@ -4,6 +4,7 @@ import { IS_MSAA, useLab, type LabTool } from "../store";
 import { OverlayTypes, useCameraInit, useOverlay } from "@/shared/stores";
 import { homePose, overviewPosition } from "@/shared/hooks/useCameraAnim";
 import { homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
+import { LAYOUT } from "@/features/scene/models/layout";
 
 // leva 패널 값을 실험실 스토어로 옮긴다. 장면 컴포넌트는 스토어만 읽는다.
 export default function LabPanel() {
@@ -47,10 +48,10 @@ export default function LabPanel() {
       ),
     }),
     모델: folder({
-      "퍼걸러 (+물튀김)": true,
-      "소품 (things)": true,
+      "정자 (+물튀김)": true,
+      "책상 세트": true,
+      "실외 소품": true,
       "맥북 + 화면": true,
-      "타일 바닥": true,
       "구름 (반투명)": false,
     }),
     최적화: folder({
@@ -89,7 +90,9 @@ export default function LabPanel() {
       "사각 조명 세기": { value: 3, min: 0, max: 20, step: 0.1 },
       "사각 조명 크기 (m)": { value: 2.8, min: 0.2, max: 5, step: 0.1 },
       "등 색": "#ffb36b",
-      "등 위치": { value: [0, 2.3, 0], step: 0.05 },
+      "등 위치": { value: LAYOUT.lamps.pendant, step: 0.05 },
+      "책상 스탠드 켜기": true,
+      "책상 스탠드 세기": { value: 0.35, min: 0, max: 3, step: 0.05 },
       "재질 Lambert 테스트 (맥북 제외)": false,
       "하늘빛 켜기": true,
       하늘빛: { value: 0.35, min: 0, max: 2, step: 0.05 },
@@ -295,11 +298,11 @@ export default function LabPanel() {
       lambert: v["재질 Lambert 테스트 (맥북 제외)"],
       environment: v["환경맵 켜기"],
       models: {
-        pergola: v["퍼걸러 (+물튀김)"],
+        pavilion: v["정자 (+물튀김)"],
         groundBase: v["돌 지형 (128×128 변위)"],
-        things: v["소품 (things)"],
+        desk: v["책상 세트"],
+        outdoor: v["실외 소품"],
         mac: v["맥북 + 화면"],
-        floor: v["타일 바닥"],
         clouds: v["구름 (반투명)"],
       },
       pause: v["가려진 동안 렌더 멈춤"],
@@ -395,6 +398,8 @@ export default function LabPanel() {
         lampIntensity: v["등 세기"],
         lampColor: v["등 색"],
         lampPos: v["등 위치"] as [number, number, number],
+        deskLampOn: v["책상 스탠드 켜기"],
+        deskLampIntensity: v["책상 스탠드 세기"],
         hemiIntensity: v["하늘빛"],
         envIntensity: v["환경맵 세기"],
       },

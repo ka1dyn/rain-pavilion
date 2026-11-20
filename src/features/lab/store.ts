@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { LAYOUT } from "@/features/scene/models/layout";
 
 // `?lab`이 붙었을 때만 실험실 패널과 HUD를 켠다. 없으면 실제 사이트와 똑같이 동작한다.
 export const IS_LAB = new URLSearchParams(window.location.search).has("lab");
@@ -9,11 +10,11 @@ export const IS_MSAA =
   IS_LAB && new URLSearchParams(window.location.search).has("msaa");
 
 export type ModelKey =
-  | "pergola"
+  | "pavilion"
   | "groundBase"
-  | "things"
+  | "desk"
+  | "outdoor"
   | "mac"
-  | "floor"
   | "clouds";
 
 export type LabTool = "none" | "statsgl" | "r3fperf";
@@ -103,7 +104,9 @@ export interface SceneLab {
   grainSingle: boolean; // 그레인을 블렌딩 한 번으로 그리는 근사 방식 (effects/Grain.tsx)
   // 조명
   moonOn: boolean; // 달(방향광)
-  lampOn: boolean; // 퍼걸러 아래 등. 끄면 잔디·수면에 흉내 낸 등 빛도 같이 끈다
+  lampOn: boolean; // 정자 펜던트 등. 끄면 잔디·수면에 흉내 낸 등 빛과 펜던트·스탠드 발광도 같이 끈다
+  deskLampOn: boolean; // 책상 스탠드 점광원 (발광 모양은 lampOn을 따른다)
+  deskLampIntensity: number;
   lampType: "point" | "rect"; // point: 점광원, rect: RectAreaLight (기존 씬 방식, 아래를 향한 사각 면광원)
   rectIntensity: number; // RectAreaLight 세기 (점광원과 단위가 달라 따로 둔다. 기존 씬 3)
   rectSize: number; // RectAreaLight 한 변 (m, 기존 씬 2.8)
@@ -168,11 +171,11 @@ export const useLab = create<LabState>(() => ({
   lambert: false,
   environment: false, // 환경맵(Lightformer). 켜면 약 +106mW (20 조명과 재질 전력 측정)
   models: {
-    pergola: true,
+    pavilion: true,
     groundBase: true,
-    things: true,
+    desk: true,
+    outdoor: true,
     mac: true,
-    floor: true,
     clouds: false, // 밤 씬 기본: 구름 없음 (달·은하수를 가리지 않게)
   },
   screen: {
@@ -265,7 +268,9 @@ export const useLab = create<LabState>(() => ({
     moonIntensity: 1.6,
     lampIntensity: 4,
     lampColor: "#ffb36b",
-    lampPos: [0, 2.3, 0],
+    lampPos: LAYOUT.lamps.pendant, // 펜던트 갓 안 (layout.json)
+    deskLampOn: true,
+    deskLampIntensity: 0.35,
     hemiIntensity: 0.35,
     envIntensity: 0.12,
   },

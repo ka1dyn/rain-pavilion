@@ -7,12 +7,16 @@ import { clumpNoise, getWindTexture } from "../noise";
 import { InteractionMap } from "./interaction";
 import { terrainLayout, useTerrainSampler } from "../terrain";
 import { lightningUniforms } from "../lightningUniforms";
+import { clearDistance } from "../models/layout";
 
 // 인스턴스 잔디: 위로 갈수록 좁아지는 띠 하나를 InstancedMesh로 수만 번 그린다 (드로우콜 1).
 // 조명 계산 없이 높이 그라데이션 + 바람 밝기 + 퍼걸러 등의 따뜻한 빛을 셰이더에서 흉내 낸다.
 // 돌 지형 표면에 심고, 수면보다 낮은 곳(물웅덩이)은 비우며, 지형 알파맵을 따라 가장자리에서 작아진다.
 
-const INNER = 1.75; // 타일 바닥(3.2×3.2)과 퍼걸러를 비우는 정사각형 반폭
+// 데크·디딤돌·소품 자리(models/layout.ts)는 비우고, 그 둘레는 깎은 것처럼 낮게 둔다.
+// 잔디가 최대 1m 가까이 자라서 그대로 두면 디딤돌과 소품 아래쪽을 덮는다
+const MOW = 0.5; // 이 거리 안쪽을 낮게 깎는다 (m)
+const MOW_MIN = 0.22; // 가장 가까운 곳의 키 배율
 const SHORE = 0.015; // 수면보다 이만큼 높은 곳부터 심는다
 // 커서를 투영하는 땅 높이. 지형 평균 높이 근처에 잎 중간쯤을 맞춘다
 const CURSOR_PLANE_Y = 0.1;
@@ -279,7 +283,8 @@ export default function Grass({
       const a = rand() * Math.PI * 2;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      if (Math.abs(x) < INNER && Math.abs(z) < INNER) continue;
+      const clear = clearDistance(x, z);
+      if (clear < 0) continue;
       // 땅 밖(알파 0)은 지형 높이가 없으므로 가장자리 높이를 그대로 이어 쓴다 (heightAt이 경계로 고정)
       const onGround = terrain.alphaAt(x, z) > 0.02;
       const y = terrain.heightAt(x, z);
@@ -294,7 +299,9 @@ export default function Grass({
       );
       // 키: 짧은 잎이 많고 가끔 긴 잎이 섞이게(거듭제곱 분포), 군락 노이즈로 키 큰 덤불과 낮은 곳을 만든다
       const clump = 0.55 + clumpNoise(x, z) * 0.9;
-      const height = (0.08 + Math.pow(rand(), 1.6) * 0.32) * clump;
+      const mow =
+        clear < MOW ? MOW_MIN + (1 - MOW_MIN) * THREE.MathUtils.smoothstep(clear, 0, MOW) : 1;
+      const height = (0.08 + Math.pow(rand(), 1.6) * 0.32) * clump * mow;
       dummy.scale.set(0.018 + rand() * 0.017, height, 1);
       dummy.updateMatrix();
       // 가장자리는 키·밀도를 건드리지 않고 색만 어둡게 한다(셰이더의 aEdge).

@@ -1,7 +1,4 @@
-import { Splashes } from "./rain/Splashes";
-import Test from "./components/Test";
 import { GroundBase } from "./ground/TestGround";
-import { Floor } from "./ground/Floor";
 import { degToRad } from "three/src/math/MathUtils.js";
 import { RainClouds } from "./sky/Cloud";
 import Mac from "./mac/Mac";
@@ -9,6 +6,7 @@ import { useLab } from "@/features/lab/store";
 import Landscape from "./Landscape";
 import ReflectLayer from "./components/ReflectLayer";
 import Lightning from "./effects/Lightning";
+import { DeskSet, Outdoor, Pavilion } from "./models/SceneModels";
 
 export default function Models() {
   const m = useLab((state) => state.models);
@@ -18,15 +16,6 @@ export default function Models() {
 
   return (
     <>
-      <group name="rain">
-        {m.pergola && (
-          <ReflectLayer>
-            <Splashes>
-              <Test glb_path="/models/pergola/pergola.glb" />
-            </Splashes>
-          </ReflectLayer>
-        )}
-      </group>
       <Landscape />
       {m.groundBase && (
         // 물웅덩이에 비치도록 반사 레이어에도 올린다 (위치·회전은 terrain.ts와 같아야 한다)
@@ -40,17 +29,16 @@ export default function Models() {
         </ReflectLayer>
       )}
 
-      {/* 물웅덩이 반사에 비치도록 반사 레이어에 올린다 */}
-      <ReflectLayer>
-        {m.things && <Test glb_path="/models/things/things.glb" />}
-        {m.floor && <Floor />}
-      </ReflectLayer>
+      {/* Blender에서 만든 정자·책상 세트·실외 소품 (art/scripts, models/SceneModels.tsx) */}
+      {m.pavilion && <Pavilion />}
+      {m.desk && <DeskSet />}
+      {m.outdoor && <Outdoor />}
 
       {m.mac && <Mac />}
 
       {m.clouds && <RainClouds />}
 
-      {/* 번개는 구름과 따로 켠다. 반사 레이어에 올려 물웅덩이 속 퍼걸러도 같이 번쩍이게 한다 */}
+      {/* 번개는 구름과 따로 켠다. 반사 레이어에 올려 물웅덩이 속 정자도 같이 번쩍이게 한다 */}
       {lightning && (
         <ReflectLayer>
           <Lightning />

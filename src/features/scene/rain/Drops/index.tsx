@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import * as React from "react";
 import * as THREE from "three";
 import CSM from "three-custom-shader-material";
+import { belowRoof, underRoof } from "../../models/layout";
 
 // interface DropsProps extends JSX.IntrinsicElements['group']{
 //   count?: number;
@@ -39,12 +40,10 @@ export const Drops = React.forwardRef<THREE.Group, DropsProps>(
         const initX = THREE.MathUtils.randFloatSpread(spread);
         const initZ = THREE.MathUtils.randFloatSpread(spread);
 
-        let initY = THREE.MathUtils.randFloat(-0.1, 6);
-        if (initX < 2.3 || initX > -2.3) {
-          if (initZ < 2.3 || initZ > -2.3) {
-            initY = THREE.MathUtils.randFloat(3, 6);
-          }
-        }
+        // 지붕 밑에서는 지붕 위 높이에서만 시작한다 (내려오다 지붕에 닿으면 다시 뽑는다)
+        const initY = underRoof(initX, initZ)
+          ? THREE.MathUtils.randFloat(3.6, 6)
+          : THREE.MathUtils.randFloat(-0.1, 6);
 
         _dummy.position.set(initX, initY, initZ);
 
@@ -72,23 +71,14 @@ export const Drops = React.forwardRef<THREE.Group, DropsProps>(
         _dummy.rotation.x = angles[i];
         _dummy.position.y -= dt * speed;
 
-        if (
-          _dummy.position.y <= 0 ||
-          (_dummy.position.z > -2.3 &&
-            _dummy.position.z < 2.3 &&
-            _dummy.position.x > -2.3 &&
-            _dummy.position.x < 2.3 &&
-            _dummy.position.y < 2.7)
-        ) {
+        // 땅이나 정자 지붕(경사면)에 닿으면 다시 뽑는다
+        const p = _dummy.position;
+        if (p.y <= 0 || belowRoof(p.x, p.y, p.z)) {
           const initX = THREE.MathUtils.randFloatSpread(spread);
           const initZ = THREE.MathUtils.randFloatSpread(spread);
-
-          let initY = THREE.MathUtils.randFloat(-0.1, 6);
-          if (initX < 2.3 || initX > -2.3) {
-            if (initZ < 2.3 || initZ > -2.3) {
-              initY = THREE.MathUtils.randFloat(3, 6);
-            }
-          }
+          const initY = underRoof(initX, initZ)
+            ? THREE.MathUtils.randFloat(3.6, 6)
+            : THREE.MathUtils.randFloat(-0.1, 6);
           _dummy.position.set(initX, initY, initZ);
 
           initialY[i] = _dummy.position.y;
