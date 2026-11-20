@@ -50,7 +50,8 @@ uniform float uTrailLen;     // 지나간 길 길이 (화면 높이 비율)
 uniform float uEdgeDark;     // 방울 가장자리 어둡기 (0 = 없음)
 uniform float uSpec;         // 반사광 세기
 uniform float uDropBright;   // 방울 안 밝기
-uniform float uEase;         // 멈출 때 감속 길이 (1 = 대칭, 클수록 천천히 멈춘다)
+uniform float uLaunch;       // 출발할 때 천천히 붙는 정도 (클수록 오래 기어가다 빨라진다)
+uniform float uEase;         // 멈출 때 감속 길이 (클수록 끝에서 오래 천천히 기어간다)
 uniform float uTail;         // 미끄러질 때 꼬리가 늘어나는 정도
 
 out vec4 outColor;
@@ -96,19 +97,20 @@ float pathX(float y, vec3 n, float cw) {
 }
 
 // 한 회차(ph 0 → 1) 동안 방울이 화면에서 내려간 거리 (칸 단위, 0 → 1).
-// 붙어 있는 동안은 아주 조금 기어 내려가고(CREEP), 그 뒤 미끄러진다. 미끄러짐의 시작과 끝 속도가
-// 기어가는 속도와 같아서 화면에서 속도가 튀지 않는다 (예전에는 멈추는 순간 속도가 바로 0이 되어 툭 끊겼다).
+// 붙어 있는 동안은 아주 조금 기어 내려가고(CREEP), 그 뒤 미끄러진다.
+// 미끄러짐은 u^a / (u^a + (1-u)^b) 꼴이라 처음과 끝 속도가 0이다: 무게를 못 이겨 천천히 출발해 점점 빨라지고(a),
+// 물이 줄면서 서서히 멈춘다(b). 기어가는 속도와 이어져서 화면에서 속도가 튀지 않는다.
 float fallD(float ph, float stick, float steps) {
   const float CREEP = 0.03;
   if (ph < stick) return CREEP * ph;
   float u = (ph - stick) / (1.0 - stick);
-  // 멈칫: 2 ~ 4번에 나눠 내려간다. 마디마다 속도가 0 가까이 줄었다가 다시 붙는다
+  // 멈칫: 2 ~ 4번에 나눠 내려간다. 마디마다 속도가 줄었다가 다시 붙는다
   float e = fract(u * steps);
-  e = e * e * e * (e * (e * 6.0 - 15.0) + 10.0);
+  e = e * e * (3.0 - 2.0 * e);
   u = mix(u, (floor(u * steps) + e) / steps, uStutter);
-  // 빨리 출발하고 길게 감속한다
-  float k = 1.0 - pow(1.0 - u, uEase);
-  return CREEP * ph + (1.0 - CREEP) * k * k * (3.0 - 2.0 * k);
+  float ua = pow(u, uLaunch);
+  float k = ua / (ua + pow(1.0 - u, uEase) + 1e-6);
+  return CREEP * ph + (1.0 - CREEP) * k;
 }
 
 // 칸 하나의 방울. st = 이 칸 기준 좌표 (x는 가운데가 0, y는 칸 바닥이 0, 화면 높이 단위)
