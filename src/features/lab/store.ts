@@ -287,14 +287,14 @@ export const useLab = create<LabState>(() => ({
     staticAmount: 0.45,
     staticSize: 1,
     refract: 2.2,
-    fog: 0.85,
+    fog: 1,
     trailClear: 0.7,
     trailLength: 0.26,
     edgeDark: 0.51,
     spec: 0.55,
     dropBright: 1.04,
-    bgBlur: 10,
-    textBlur: 0.02,
+    bgBlur: 21,
+    textBlur: 0.005,
   },
 }));
 

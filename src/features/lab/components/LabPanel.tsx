@@ -33,14 +33,14 @@ export default function LabPanel() {
       }),
       "유리·빛": folder({
         "굴절 (×1e-4)": { value: 2.2, min: 0, max: 8, step: 0.1 },
-        "김 짙기": { value: 0.85, min: 0, max: 1, step: 0.01 },
+        "김 짙기": { value: 1, min: 0, max: 1, step: 0.01 },
         "길에서 김 걷힘": { value: 0.7, min: 0, max: 1, step: 0.05 },
         "길 길이": { value: 0.26, min: 0.02, max: 0.6, step: 0.01 },
         "가장자리 어둡기": { value: 0.51, min: 0, max: 0.9, step: 0.01 },
         반사광: { value: 0.55, min: 0, max: 1.5, step: 0.05 },
         "방울 밝기": { value: 1.04, min: 0.6, max: 1.6, step: 0.01 },
-        "장면 흐림 (px)": { value: 10, min: 0, max: 30, step: 0.5 },
-        "제목 흐림": { value: 0.02, min: 0, max: 0.12, step: 0.005 },
+        "장면 흐림 (px)": { value: 21, min: 0, max: 30, step: 0.5 },
+        "제목 흐림": { value: 0.005, min: 0, max: 0.12, step: 0.002 },
       }),
       "현재 값 콘솔에 출력": button(() =>
         console.log("intro lab", JSON.stringify(useLab.getState().intro, null, 2)),
