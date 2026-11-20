@@ -19,7 +19,6 @@ export default function LabPanel() {
         "미끄러질 때 멈칫": { value: 0.55, min: 0, max: 1, step: 0.05 },
         "멈출 때 부드러움": { value: 2.5, min: 1, max: 5, step: 0.1 },
         "꼬리 늘어짐": { value: 1, min: 0, max: 2, step: 0.05 },
-        "떨어져 남는 방울": { value: 0.7, min: 0, max: 1, step: 0.05 },
         "길 굽이침": { value: 0.12, min: 0, max: 0.4, step: 0.01 },
       }),
       방울: folder({
@@ -405,7 +404,6 @@ export default function LabPanel() {
         stutter: v["미끄러질 때 멈칫"],
         ease: v["멈출 때 부드러움"],
         tail: v["꼬리 늘어짐"],
-        beads: v["떨어져 남는 방울"],
         wiggle: v["길 굽이침"],
         bigCols: v["큰 방울 줄 수"],
         bigSize: v["큰 방울 크기"],
