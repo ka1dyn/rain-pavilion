@@ -36,6 +36,7 @@ uniform float uFade;         // 움직임 줄이기: 걷기 대신 전체를 흐
 uniform float uRunT;         // 흘러내리는 방울 시간 (속도 배율을 곱해 쌓은 값)
 uniform vec2 uCols;          // 큰 방울·작은 방울 줄 수 (화면 높이 1당)
 uniform vec2 uSize;          // 큰 방울·작은 방울 크기 배율
+uniform float uSlide;        // 큰 방울이 한 번 미끄러지는 거리 (화면 높이 비율). 짧을수록 미끄러질 때 느리다
 uniform float uSpeedVar;     // 줄마다 속도 차이 (0 = 모두 같음)
 uniform float uStick;        // 한 번 도는 동안 붙어 있는 비율
 uniform float uStickJit;     // 붙어 있는 시간이 매번 달라지는 정도
@@ -115,10 +116,10 @@ float fallD(float ph, float stick, float steps) {
 
 // 칸 하나의 방울. st = 이 칸 기준 좌표 (x는 가운데가 0, y는 칸 바닥이 0, 화면 높이 단위)
 // 방울은 칸 아래로 비어져 나갈 수 있어서(아래 칸이 대신 그린다) 칸 경계에서 잘리지 않는다
-vec4 runCell(vec2 p, vec2 st, float t, float v, float col, float row, vec2 cs, vec2 rr, float seed) {
+vec4 runCell(vec2 p, vec2 st, float t, float v, float col, float row, vec2 cs, vec2 rr, float fill, float seed) {
   vec3 n = h32(vec2(col + seed * 31.0, row));
   vec3 m = h32(vec2(row + seed, col * 1.7 + 4.0));
-  if (m.x < 0.3) return vec4(0.0);                          // 빈 칸
+  if (m.x > fill) return vec4(0.0);                         // 빈 칸
 
   // 방울·꼬리·길은 모두 길 근처에만 있다. 길에서 먼 픽셀(대부분)은 바로 돌아간다
   float tx = abs(st.x - pathX(p.y, n, cs.x));
@@ -165,7 +166,9 @@ vec4 runCell(vec2 p, vec2 st, float t, float v, float col, float row, vec2 cs, v
 }
 
 // 흘러내리는 방울 한 겹. xyz = 높이·기울기, w = 김이 걷힌 정도(지나간 길)
-vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float seed) {
+// perScreen = 한 줄에 화면 높이당 방울 수. 칸이 짧아져도 방울 수는 그대로 두도록 빈 칸 비율을 맞춘다
+vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float perScreen, float seed) {
+  float fill = min(perScreen / cells.y, 0.95);
   vec2 cs = 1.0 / cells;
   float col = floor(p.x * cells.x);
   float v = 0.23 * (1.0 + uSpeedVar * (h21(vec2(col, seed)) * 2.0 - 1.0));   // 줄마다 속도가 다르다 (칸/초)
@@ -173,10 +176,10 @@ vec4 runLayer(vec2 p, float t, vec2 cells, vec2 rr, float seed) {
   float row = floor(qy);
   vec2 st = vec2((fract(p.x * cells.x) - 0.5) * cs.x, fract(qy) * cs.y);
   // 이 칸의 방울 + 위 칸에서 아래로 비어져 나온 방울
-  vec4 a = runCell(p, st, t, v, col, row, cs, rr, seed);
+  vec4 a = runCell(p, st, t, v, col, row, cs, rr, fill, seed);
   // 위 칸 방울은 칸 바닥보다 최대 0.6칸쯤 내려오므로, 이 칸 아래쪽 픽셀에는 닿지 않는다
   if (st.y < cs.y * 0.3) return a;
-  vec4 b = runCell(p, st - vec2(0.0, cs.y), t, v, col, row + 1.0, cs, rr, seed);
+  vec4 b = runCell(p, st - vec2(0.0, cs.y), t, v, col, row + 1.0, cs, rr, fill, seed);
   return vec4(a.xyz + b.xyz, max(a.w, b.w));
 }
 
@@ -218,8 +221,9 @@ void main() {
   float aspect = uRes.x / uRes.y;
   vec2 p = vec2(uv.x * aspect, uv.y);
 
-  vec4 l1 = runLayer(p, uRunT, vec2(uCols.x, 1.5), vec2(0.017, 0.027) * uSize.x, 1.0);
-  vec4 l2 = runLayer(p, uRunT * 1.1, vec2(uCols.y, 2.6), vec2(0.010, 0.016) * uSize.y, 5.0);
+  // 칸 높이 = 한 번 미끄러지는 거리. 작은 방울은 큰 방울의 0.58배만 미끄러진다
+  vec4 l1 = runLayer(p, uRunT, vec2(uCols.x, 1.0 / uSlide), vec2(0.017, 0.027) * uSize.x, 1.05, 1.0);
+  vec4 l2 = runLayer(p, uRunT * 1.1, vec2(uCols.y, 1.0 / (uSlide * 0.58)), vec2(0.010, 0.016) * uSize.y, 1.82, 5.0);
   float clear = max(l1.w, l2.w);
   vec3 s0 = staticDrops(p, uT) * (1.0 - clear);           // 방울이 지나간 길에서는 닦여 없다
 

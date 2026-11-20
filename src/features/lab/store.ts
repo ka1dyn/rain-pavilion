@@ -128,6 +128,7 @@ export interface IntroLab {
   stick: number; // 한 번 도는 동안 붙어 있는 비율 (클수록 오래 멈췄다 빨리 미끄러진다)
   stickJitter: number; // 붙어 있는 시간이 매번 달라지는 정도
   stutter: number; // 미끄러질 때 멈칫멈칫하는 정도 (0 = 한 번에 쭉)
+  slide: number; // 큰 방울이 한 번 미끄러지는 거리 (화면 높이 비율). 짧을수록 미끄러질 때 느리다
   launch: number; // 출발할 때 천천히 붙는 정도 (클수록 오래 기어가다 빨라진다)
   ease: number; // 멈출 때 감속 길이 (클수록 끝에서 오래 천천히 기어간다)
   tail: number; // 미끄러질 때 꼬리가 늘어나는 정도
@@ -278,6 +279,7 @@ export const useLab = create<LabState>(() => ({
     stick: 0.7,
     stickJitter: 0.4,
     stutter: 0.3,
+    slide: 0.35,
     launch: 2.5,
     ease: 2,
     tail: 1,

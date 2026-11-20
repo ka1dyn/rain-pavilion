@@ -158,7 +158,7 @@ export default function RainGlass(props: RainGlassProps) {
     const U = {
       res: u("uRes"), t: u("uT"), bgMix: u("uBgMix"), textIn: u("uTextIn"),
       reveal: u("uReveal"), revealT: u("uRevealT"), origin: u("uOrigin"), fade: u("uFade"),
-      runT: u("uRunT"), cols: u("uCols"), size: u("uSize"), speedVar: u("uSpeedVar"),
+      runT: u("uRunT"), cols: u("uCols"), size: u("uSize"), slide: u("uSlide"), speedVar: u("uSpeedVar"),
       stick: u("uStick"), stickJit: u("uStickJit"), stutter: u("uStutter"), wiggle: u("uWiggle"),
       staticAmt: u("uStaticAmt"), staticSize: u("uStaticSize"), refract: u("uRefract"),
       fog: u("uFog"), trailClear: u("uTrailClear"), trailLen: u("uTrailLen"),
@@ -173,6 +173,7 @@ export default function RainGlass(props: RainGlassProps) {
       const blurChanged = lastLab && (L.bgBlur !== lastLab.bgBlur || L.textBlur !== lastLab.textBlur);
       lastLab = L;
       gl.uniform2f(U.cols, L.bigCols, L.smallCols);
+      gl.uniform1f(U.slide, Math.max(L.slide, 0.1));
       gl.uniform2f(U.size, L.bigSize, L.smallSize);
       gl.uniform1f(U.speedVar, L.speedVar);
       gl.uniform1f(U.stick, L.stick);
