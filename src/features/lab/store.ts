@@ -130,7 +130,6 @@ export interface IntroLab {
   stutter: number; // 미끄러질 때 멈칫멈칫하는 정도 (0 = 한 번에 쭉)
   ease: number; // 멈출 때 감속 길이 (1 = 대칭, 클수록 천천히 멈춘다)
   tail: number; // 미끄러질 때 꼬리가 늘어나는 정도
-  beads: number; // 지나간 길에 떨어져 남는 방울 양 (0 ~ 1)
   wiggle: number; // 길이 굽이치는 정도 (줄 폭 비율)
   staticAmount: number; // 맺힌 작은 방울 양 (0 ~ 1)
   staticSize: number; // 맺힌 작은 방울 크기 배율
@@ -280,7 +279,6 @@ export const useLab = create<LabState>(() => ({
     stutter: 0.55,
     ease: 2.5,
     tail: 1,
-    beads: 0.7,
     wiggle: 0.12,
     staticAmount: 0.45,
     staticSize: 1,
