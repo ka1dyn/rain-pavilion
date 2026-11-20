@@ -163,7 +163,7 @@ export default function RainGlass(props: RainGlassProps) {
       staticAmt: u("uStaticAmt"), staticSize: u("uStaticSize"), refract: u("uRefract"),
       fog: u("uFog"), trailClear: u("uTrailClear"), trailLen: u("uTrailLen"),
       edgeDark: u("uEdgeDark"), spec: u("uSpec"), dropBright: u("uDropBright"),
-      ease: u("uEase"), tail: u("uTail"),
+      launch: u("uLaunch"), ease: u("uEase"), tail: u("uTail"),
     };
     // 실험실 값(기본값 = 실제 사이트)을 uniform으로 옮긴다. 값이 바뀐 프레임에만 다시 보낸다
     let lastLab: ReturnType<typeof useLab.getState>["intro"] | null = null;
@@ -188,6 +188,7 @@ export default function RainGlass(props: RainGlassProps) {
       gl.uniform1f(U.edgeDark, L.edgeDark);
       gl.uniform1f(U.spec, L.spec);
       gl.uniform1f(U.dropBright, L.dropBright);
+      gl.uniform1f(U.launch, Math.max(L.launch, 1));
       gl.uniform1f(U.ease, Math.max(L.ease, 1));
       gl.uniform1f(U.tail, L.tail);
       if (blurChanged) {
