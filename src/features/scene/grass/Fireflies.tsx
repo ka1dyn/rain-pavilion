@@ -2,6 +2,7 @@ import { useLab } from "@/features/lab/store";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { underRoof } from "../models/layout";
 
 // 반딧불이: 점(gl.POINTS) 하나를 빛 덩어리로 그려 드로우콜 1번으로 끝낸다.
 //   - 움직임은 CPU가 아니라 셰이더에서 계산한다. 반딧불이마다 다른 주파수의 사인파를 겹쳐
@@ -78,7 +79,8 @@ function rng(seed: number) {
   };
 }
 
-const PERGOLA = 1.8; // 퍼걸러 안(정사각형 반폭)은 비운다
+// 정자 지붕 밑은 비운다 (models/layout.ts)
+const ROOF_MARGIN = 0.2;
 
 export default function Fireflies() {
   const count = useLab((s) => s.scene.fireflies);
@@ -97,7 +99,7 @@ export default function Fireflies() {
       const a = rand() * Math.PI * 2;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      if (Math.abs(x) < PERGOLA && Math.abs(z) < PERGOLA) continue;
+      if (underRoof(x, z, ROOF_MARGIN)) continue;
       // 잔디 끝(평균 약 0.4m, 최대 약 0.8m) 근처에 붙어 날고 가끔만 높이 오르도록
       // 낮은 쪽에 몰린 분포(거듭제곱)로 0.25m ~ 최대 높이 사이에 둔다
       pos.set([x, 0.25 + Math.pow(rand(), 2.2) * (maxHeight - 0.25), z], i * 3);

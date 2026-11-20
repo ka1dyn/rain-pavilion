@@ -1,0 +1,42 @@
+# art: Blender 원본
+
+정자, 책상 세트, 실외 소품을 Blender 4.4 스크립트로 만든다. 스크립트가 원본이고, `rain-pavilion.blend`는 그 결과를 저장한 작업 파일이다.
+
+## 순서
+
+| 스크립트 | 하는 일 |
+|---|---|
+| `fetch_textures.py` | Poly Haven(CC0)에서 2K 텍스처를 `art/textures/`에 받는다. 시스템 Python으로 실행 |
+| `00_setup.py` | 단위, 컬렉션, 참고 지형과 맥북, 앱과 같은 카메라(홈·탐험·화면)와 조명, Cycles(Metal) 설정 |
+| `10_pavilion.py` | 데크, 기둥·보, 서까래, 천장 판, 징크 지붕, 살창, 계단 |
+| `20_desk.py` | 책상, 의자, 스탠드, 펜던트, 머그, 책, 노트와 펜. 참고 맥북과 카메라를 새 책상 높이로 옮긴다 |
+| `30_outdoor.py` | 디딤돌, 정원등, 벤치, 우산, 장작 |
+| `60_export.py` | 묶음별 GLB와 `src/features/scene/models/layout.json` |
+
+- 치수와 자리는 모두 `params.py`에 있다. 좌표는 three.js 기준(Y가 위)으로 적고 `lib.V3()`로 Blender(Z가 위)로 바꾼다.
+- 정자는 맥북 화면이 정면을 보도록 20° 돌아 있다. 맥북은 예전 자리(x, z, 회전)를 그대로 두고 높이만 새 책상에 맞췄다.
+- 지형 높이는 `lib.Terrain`이 앱의 `terrain.ts`와 같은 식으로 계산한다. 실외 소품을 땅에 앉히는 데 쓴다.
+
+Blender MCP에서 실행할 때:
+
+```python
+import sys, importlib
+P = "<저장소>/art/scripts"
+sys.path.insert(0, P)
+import lib, geo, params
+for m in (lib, params, geo):
+    importlib.reload(m)
+exec(compile(open(f"{P}/10_pavilion.py").read(), "10_pavilion.py", "exec"), {"__name__": "__main__"})
+```
+
+## 만들어지는 것 (git 제외)
+
+| 경로 | 내용 |
+|---|---|
+| `art/textures/` | Poly Haven 원본 텍스처 (다시 받을 수 있다) |
+| `art/bake/` | 구운 텍스처 |
+| `art/export/` | 최적화 전 GLB |
+
+## 텍스처 출처
+
+모두 [Poly Haven](https://polyhaven.com) CC0. 에셋 ID와 쓰는 곳은 `fetch_textures.py`의 `TEXTURES`에 있다.

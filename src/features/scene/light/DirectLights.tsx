@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { setMoonDir } from "../constants";
 import { LIGHTNING } from "../lightningUniforms";
+import { LAYOUT } from "../models/layout";
 
 // RectAreaLight는 LTC 조회 텍스처가 있어야 PBR 재질에 빛이 닿는다. 한 번만 만든다
 RectAreaLightUniformsLib.init();
@@ -26,6 +27,8 @@ export default function DirectLights() {
   const rectIntensity = useLab((s) => s.scene.rectIntensity);
   const rectSize = useLab((s) => s.scene.rectSize);
   const hemiOn = useLab((s) => s.scene.hemiOn);
+  const deskLampOn = useLab((s) => s.scene.deskLampOn);
+  const deskLampIntensity = useLab((s) => s.scene.deskLampIntensity);
   const moonAz = useLab((s) => s.scene.moonAz);
   const moonEl = useLab((s) => s.scene.moonEl);
   const scene = useThree((s) => s.scene);
@@ -74,6 +77,15 @@ export default function DirectLights() {
           intensity={rectIntensity}
         />
       )}
+      {/* 책상 스탠드: 갓 안 전구 자리. 책상 위만 밝히도록 거리를 짧게 끊는다 */}
+      <pointLight
+        visible={lampOn && deskLampOn}
+        position={LAYOUT.lamps.desk}
+        color={lampColor}
+        intensity={deskLampIntensity}
+        distance={1.6}
+        decay={2}
+      />
       <hemisphereLight
         visible={hemiOn}
         args={["#1d2a4d", "#05070a", hemiIntensity]}
