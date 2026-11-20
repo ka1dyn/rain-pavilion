@@ -64,12 +64,14 @@ function drawTitle(
 
 // 김 너머로 보일 흐린 사본. 반 크기로 줄여 흐리게 그린다 (셰이더는 한 번만 읽으면 된다).
 // filter를 모르는 브라우저에서는 줄인 것만으로 조금 흐려진다.
-// base: 흐린 그림 아래에 원본을 먼저 깐다. blur는 가장자리를 투명하게 만들어서, 불투명한 장면은 그 틈을 원본으로 메운다
+// edge: 불투명한 장면용. blur는 화면 밖을 투명으로 보고 섞어서 가장자리가 비치는데(흐림이 클수록 넓게),
+// 그러면 아래 원본이 보여 가장자리만 김이 없어 보인다. 그래서 가장자리 픽셀을 바깥으로 늘여 둘러싼 뒤 흐리고 가운데만 잘라 쓴다
+let padCanvas: HTMLCanvasElement | null = null;
 function softCopy(
   src: HTMLCanvasElement,
   out: HTMLCanvasElement,
   blurPx: number,
-  base: boolean,
+  edge: boolean,
 ) {
   const w = Math.max(1, Math.round(src.width / 2));
   const h = Math.max(1, Math.round(src.height / 2));
@@ -77,9 +79,26 @@ function softCopy(
   out.height = h;
   const ctx = out.getContext("2d")!;
   ctx.clearRect(0, 0, w, h);
-  if (base) ctx.drawImage(src, 0, 0, w, h);
+  if (!edge || blurPx <= 0) {
+    ctx.filter = blurPx > 0 ? `blur(${blurPx}px)` : "none";
+    ctx.drawImage(src, 0, 0, w, h);
+    ctx.filter = "none";
+    return out;
+  }
+  // 반 크기 원본을 가운데에 두고, 가장자리 한 줄을 바깥으로 늘여 채운다 (blur 반경의 약 3배까지 섞이므로 그만큼)
+  const pad = Math.ceil(blurPx * 3);
+  padCanvas ??= document.createElement("canvas");
+  const pc = padCanvas;
+  pc.width = w + pad * 2;
+  pc.height = h + pad * 2;
+  const p = pc.getContext("2d")!;
+  p.drawImage(src, pad, pad, w, h);
+  p.drawImage(pc, pad, pad, w, 1, pad, 0, w, pad);                    // 위
+  p.drawImage(pc, pad, pad + h - 1, w, 1, pad, pad + h, w, pad);      // 아래
+  p.drawImage(pc, pad, 0, 1, h + pad * 2, 0, 0, pad, h + pad * 2);     // 왼쪽 (모서리 포함)
+  p.drawImage(pc, pad + w - 1, 0, 1, h + pad * 2, pad + w, 0, pad, h + pad * 2); // 오른쪽
   ctx.filter = `blur(${blurPx}px)`;
-  ctx.drawImage(src, 0, 0, w, h);
+  ctx.drawImage(pc, -pad, -pad);
   ctx.filter = "none";
   return out;
 }
