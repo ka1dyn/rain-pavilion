@@ -2,6 +2,7 @@
 정면(+z)이 탐험 카메라 쪽을 본다. 정자는 월드에서 lib.PAV_ROT만큼 돌아 있고 중심은 lib.pav_center().
 
 앱(layout.json)과 Blender가 이 값을 같이 쓴다. 60_export.py가 layout.json으로 내보낸다.
+맞닿는 부재는 폭을 조금씩 다르게 둔다. 같은 평면에서 겹치는 면이 생기면 화면에서 깜빡인다.
 """
 
 import math
@@ -10,38 +11,60 @@ import math
 DECK_TOP = 0.22  # 데크 윗면 높이 (지형 최고점 0.073 + 여유)
 DECK_HX = 1.80  # 반폭 (x)
 DECK_HZ = 1.70  # 반깊이 (z)
-BOARD_W = 0.14
+BOARD_W = 0.14  # 둘레 판 폭 (액자식, 모서리 45° 맞춤)
 BOARD_GAP = 0.006
 BOARD_T = 0.028
+FIELD_BOARDS = 22  # 안쪽 판 수 (z 방향으로 길고 x 방향으로 늘어선다)
+JOIST_Z = tuple(round(-1.40 + 0.40 * i, 3) for i in range(8))  # 장선(x 방향) 자리. 판 이음매와 나사가 여기 온다
+JOIST_W = 0.045
 JOIST_H = 0.14
 FASCIA_T = 0.025
-FASCIA_H = 0.17
+FASCIA_H = 0.20
 
 # ---------------------------------------------------------------- 기둥·보
 POST = 0.12  # 기둥 단면
 POST_X = 1.68
 POST_Z = 1.58
+POST_ZS = (-POST_Z, 0.0, POST_Z)  # 긴 변(옆)마다 기둥 3개
+BASE_PLATE = 0.15  # 강철 받침 바닥판 한 변
+BASE_T = 0.008
+BASE_GAP = 0.025  # 받침판 위로 기둥을 띄운 높이 (빗물에 기둥 밑이 썩지 않게)
+POST_BOTTOM = DECK_TOP + BASE_T + BASE_GAP
 POST_TOP = DECK_TOP + 2.25  # 기둥 윗면 (보 아랫면)
 BEAM_W = 0.12
 BEAM_H = 0.22
+BEAM_OVERHANG = 0.30  # 처마 보가 끝 기둥 밖으로 나간 길이
+TIE_W = 0.115  # 평보 폭 (처마 보보다 좁게)
+RIDGE_W = 0.12
 RIDGE_H = 0.26
+KING_W = TIE_W  # 왕대공 두께(z). 평보와 같은 폭이라 맞댄 면이 이어진다 (겹치지는 않는다)
+KING_D = 0.11  # 왕대공 폭(x)
+BRACE_W = 0.08
+BRACE_LEG = 0.36  # 버팀대가 기둥과 보를 따라 차지하는 길이 (45°)
 
 # ---------------------------------------------------------------- 지붕 (박공, 용마루가 z축)
 PITCH_DEG = 20
-RAFTER_W = 0.06
-RAFTER_H = 0.16
-RAFTER_COUNT = 7  # 한쪽 경사면당
+RAFTER_W = 0.05
+RAFTER_H = 0.15
+PRINCIPAL_W = 0.10  # ㅅ자보 (트러스 자리, 평보보다 좁게)
+PRINCIPAL_H = 0.19
+TRUSS_Z = POST_ZS  # 앞·가운데·뒤 트러스
+COMMON_PER_BAY = 3  # 트러스 사이 서까래 수
 ROOF_EAVE_X = 2.32  # 처마 끝 (x, 가로 거리)
 ROOF_GABLE_Z = 2.05  # 박공 쪽 지붕 끝 (z)
-SHEATH_T = 0.025  # 천장 판(위에서 보면 지붕 바탕) 두께
+FLY_Z = ROOF_GABLE_Z - 0.06  # 박공 밖 서까래
+SHEATH_T = 0.025  # 천장 판 두께 (위에서 보면 지붕 바탕)
+CEIL_BOARDS = 25  # 한쪽 경사면의 천장 판 수 (폭 약 10cm)
 ZINC_T = 0.004
 SEAM_PITCH = 0.43  # 스탠딩심 간격
-SEAM_H = 0.028
+SEAM_H = 0.025
+STRUTS = True  # 빗대공 (왕대공에서 ㅅ자보로). 정면 렌더로 비교해서 넣었다 (트러스가 또렷해지고 버팀대와 어울린다)
 
 _PITCH = math.radians(PITCH_DEG)
 BEAM_TOP = POST_TOP + BEAM_H
 RAFTER_V = RAFTER_H / math.cos(_PITCH)  # 서까래의 연직 두께
 Y_RIDGE = BEAM_TOP + RAFTER_V + POST_X * math.tan(_PITCH)  # x=0에서 서까래 윗면
+RIDGE_TOP = Y_RIDGE - RAFTER_V  # 용마루 보 윗면 (서까래가 올라앉는다)
 
 
 def y_top(x):
@@ -49,12 +72,25 @@ def y_top(x):
     return Y_RIDGE - abs(x) * math.tan(_PITCH)
 
 
+def rafter_zs():
+    """서까래 자리: (종류, z). 종류는 principal(트러스 ㅅ자보 자리) | common | fly(박공 밖)"""
+    out = [("fly", -FLY_Z)]
+    for a, b in zip(TRUSS_Z[:-1], TRUSS_Z[1:]):
+        out.append(("principal", a))
+        for k in range(1, COMMON_PER_BAY + 1):
+            out.append(("common", a + (b - a) * k / (COMMON_PER_BAY + 1)))
+    out.append(("principal", TRUSS_Z[-1]))
+    out.append(("fly", FLY_Z))
+    return out
+
+
 # 지붕 겉면 높이 (빗방울을 멈추는 높이): 용마루와 처마 끝
-ROOF_TOP_RIDGE = Y_RIDGE + (SHEATH_T + ZINC_T + SEAM_H) / math.cos(_PITCH)
+ROOF_TOP_RIDGE = Y_RIDGE + (SHEATH_T + ZINC_T + SEAM_H + 0.01) / math.cos(_PITCH)
 ROOF_TOP_EAVE = y_top(ROOF_EAVE_X) + (SHEATH_T + ZINC_T) / math.cos(_PITCH)
 
 # ---------------------------------------------------------------- 살창 (왼쪽 옆벽 뒤 칸 + 뒤 박공)
-# 뒤쪽 벽에 두면 홈 화면 왼쪽 절반(제목 자리)을 다 덮어서, 왼쪽 옆벽으로 옮겼다. 뒤쪽은 트여 숲이 보인다
+# 뒤쪽 벽에 두면 홈 화면 왼쪽 절반(제목 자리)을 다 덮어서 왼쪽 옆벽에 둔다. 뒤쪽은 트여 숲이 보인다.
+# 버팀대와 겹치지 않게 기둥 바깥면에 가로대를 대고 그 바깥에 세로 살을 붙인다.
 SLAT_W = 0.045
 SLAT_D = 0.022
 SLAT_PITCH = 0.085
@@ -73,8 +109,13 @@ CHAIR = {"pos": (0.62, -0.22), "rot_deg": -18}
 PENDANT = {"pos": (0.30, -0.80), "bottom": DESK_TOP + 0.95, "shade_d": 0.46, "shade_h": 0.30}
 DESK_LAMP = {"pos": (-0.22, -1.17)}  # 책상 왼쪽 뒤 (정자 로컬)
 
+# 라운지 의자와 협탁: 왼쪽 뒤 모서리 (살창 앞). 의자는 정면(+z)을 본다.
+# 홈 화면에서 제목 뒤를 비우려고 x를 -0.87보다 왼쪽에 둔다 (홈 카메라 화면 왼쪽 10% 안)
+LOUNGE = {"pos": (-1.24, -1.07), "rot_deg": 4, "w": 0.74, "d": 0.80}
+SIDE_TABLE = {"pos": (-1.44, -0.32), "d": 0.40, "h": 0.50}
+
 # ---------------------------------------------------------------- 실외 (정자 로컬 x, z)
-STEP = {"x0": -0.60, "x1": 0.60, "z0": DECK_HZ, "z1": DECK_HZ + 0.34}
+STEP = {"x0": -0.52, "x1": 0.52, "z0": DECK_HZ + 0.03, "z1": DECK_HZ + 0.36, "top": DECK_TOP - 0.11}
 PATH_STONES = [  # (x, z, 가로, 세로, 회전°)
     (0.02, 2.32, 0.52, 0.42, 8),
     (0.16, 2.98, 0.48, 0.40, -14),
@@ -84,7 +125,10 @@ PATH_STONES = [  # (x, z, 가로, 세로, 회전°)
     (0.40, 5.68, 0.47, 0.40, -20),
     (0.58, 6.34, 0.52, 0.43, 4),
 ]
-GARDEN_LIGHTS = [(-0.70, 3.30), (0.95, 4.95), (1.45, -2.45)]
+GARDEN_LIGHTS = [(-0.70, 3.30), (0.95, 4.95)]  # 길가 2개 (정자 뒤 1개는 시선이 흩어져서 뺐다)
 BENCH = {"pos": (2.72, 0.25), "len": 1.40, "depth": 0.40, "height": 0.45}
 UMBRELLA = {"pos": (1.60, 1.48)}
 FIREWOOD = {"pos": (-2.10, -0.80), "len": 1.30, "depth": 0.34, "height": 0.86}
+
+# 덩굴 뿌리 자리의 땅 덮는 무리 (x, z, 반지름). 잔디가 뚫고 나오지 않게 layout.json에서 비운다
+VINE_PATCHES = [(-1.95, 1.86, 0.42), (1.95, -1.86, 0.34), (1.94, 1.84, 0.22)]
