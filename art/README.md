@@ -10,6 +10,7 @@
 | `fetch_textures.py` | Poly Haven(CC0)에서 2K 텍스처를 `art/textures/`에 받는다. 시스템 Python으로 실행 |
 | `00_setup.py` | 단위, 컬렉션, 참고 지형과 맥북, 앱과 같은 카메라(홈·탐험·화면)와 조명, Cycles(Metal) 설정 |
 | `10_pavilion.py` | 데크(액자식 둘레 판, 나사, 장선), 자연석 계단, 탄화목 틀(기둥, 보, 트러스 3개, 버팀대, 띠장, 살창), 서까래, V홈 천장 판, 징크 지붕, 강철 철물 |
+| `15_vines.py` | 덩굴 3그루 (`vines.py`가 생장 계산). 기둥을 감고 올라 보·처마로 뻗고 덩굴손이 늘어진다. 홈·탐험 카메라의 금지 구역(제목 뒤, 맥북 둘레, 입구 가운데)에는 잎을 두지 않는다 |
 | `20_desk.py` | 책상, 의자, 스탠드, 펜던트, 머그, 책, 노트와 펜. 참고 맥북과 카메라를 새 책상 높이로 옮긴다 |
 | `30_outdoor.py` | 디딤돌, 정원등, 벤치, 우산, 장작 |
 | `60_export.py` | 묶음별 GLB와 `src/features/scene/models/layout.json` |
@@ -28,8 +29,8 @@ Blender MCP에서 실행할 때:
 import sys, importlib
 P = "<저장소>/art/scripts"
 sys.path.insert(0, P)
-import lib, geo, params
-for m in (lib, params, geo):
+import lib, geo, params, vines
+for m in (lib, params, geo, vines):
     importlib.reload(m)
 exec(compile(open(f"{P}/10_pavilion.py").read(), "10_pavilion.py", "exec"), {"__name__": "__main__"})
 ```
