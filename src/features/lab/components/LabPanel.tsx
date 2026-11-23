@@ -95,6 +95,7 @@ export default function LabPanel() {
       "책상 스탠드 켜기": true,
       "책상 스탠드 세기": { value: 0.35, min: 0, max: 3, step: 0.05 },
       "재질 Lambert 테스트 (맥북 제외)": false,
+      "모델 재질 PBR 비교 (같은 텍스처)": false,
       "하늘빛 켜기": true,
       하늘빛: { value: 0.35, min: 0, max: 2, step: 0.05 },
       "환경맵 켜기": false,
@@ -297,6 +298,7 @@ export default function LabPanel() {
       dpr: v.DPR as "default" | number,
       post: v["후처리 (Bloom + 대비)"],
       lambert: v["재질 Lambert 테스트 (맥북 제외)"],
+      pbrModels: v["모델 재질 PBR 비교 (같은 텍스처)"],
       environment: v["환경맵 켜기"],
       models: {
         pavilion: v["정자 (+물튀김)"],

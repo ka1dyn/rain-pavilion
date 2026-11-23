@@ -156,6 +156,7 @@ export interface LabState {
   dpr: "default" | number;
   post: boolean;
   lambert: boolean; // 재질 Lambert 테스트: 맥북을 뺀 PBR 재질을 Lambert 사본으로 바꾼다 (LabMaterials.tsx)
+  pbrModels: boolean; // 장면 모델(정자·덩굴·가구·실외)을 같은 텍스처의 MeshStandardMaterial로 바꿔 비교한다 (models/materials.ts)
   environment: boolean;
   models: Record<ModelKey, boolean>;
   screen: ScreenLab;
@@ -170,6 +171,7 @@ export const useLab = create<LabState>(() => ({
   dpr: "default",
   post: false,
   lambert: false,
+  pbrModels: false,
   environment: false, // 환경맵(Lightformer). 켜면 약 +106mW (20 조명과 재질 전력 측정)
   models: {
     pavilion: true,
