@@ -16,3 +16,12 @@ export function lightningUniforms() {
     uFlashColor: { value: LIGHTNING_COLOR },
   };
 }
+
+// 오프닝 번개: 인트로에서 Enter를 누르면 요청하고, Lightning.tsx가 다음 프레임에 받아 바로 친다.
+// 평소 번개(무작위 간격·0.5~2.5초 늦은 천둥)와 달리 섬광과 천둥이 장면이 처음 보이는 순간에 함께 터진다.
+//   flash: false면 섬광 없이 천둥만 (움직임 줄이기)
+export const LIGHTNING_STRIKE = { pending: false, flash: true };
+export function strikeLightning(flash = true) {
+  LIGHTNING_STRIKE.pending = true;
+  LIGHTNING_STRIKE.flash = flash;
+}
