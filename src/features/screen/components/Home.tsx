@@ -9,7 +9,6 @@ import Folder from "./Folder";
 import ModalContainer from "./ModalContainer";
 import { LogOut } from "lucide-react";
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
-import usePreloadImage from "@/shared/hooks/usePreloadImage";
 import useBlurredStrip from "../hooks/useBlurredStrip";
 import { useLab } from "@/features/lab/store";
 import { SCREEN_PX } from "../constants";
@@ -28,7 +27,6 @@ export default function Home() {
   const [dockActive, setDockActive] = useState<boolean>(true);
   const setActive = useOverlay((state) => state.setActive);
   const dive = useDive((state) => state.dive);
-  usePreloadImage([PUBLIC_IMAGES.BIKE, PUBLIC_IMAGES.CITY]);
   // 3D 화면에서는 실제 backdrop-blur 대신 미리 흐려 둔 배경 조각을 상단 바에 깐다 (index.css의 .screen-noblur 참고)
   const realBlur = useLab((state) => state.screen.backdrop) || dive;
   const strip = useBlurredStrip(realBlur ? null : path, {
