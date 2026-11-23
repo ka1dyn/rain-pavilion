@@ -59,9 +59,11 @@ export interface SceneLab {
   homeLift: number; // 화면 중심보다 높은 정도 (m)
   homeShift: number; // 시야를 옮겨 맥북을 오른쪽으로 보내는 양 (화면 너비 비율, 0 = 가운데)
   homePanX: number; // 홈 카메라 좌우 패닝 (m, +면 카메라가 오른쪽으로 가서 장면이 왼쪽으로 간다)
-  homePanY: number; // 홈 카메라 위아래 패닝 (m, +면 카메라가 위로)
+  homePanY: number; // 홈 카메라 위아래 패닝 (m, +면 카메라가 위로). 가로 화면
+  homePanYPortrait: number; // 세로 화면(모바일, aspect < 1)의 홈 위아래 패닝 (m)
   moonAz: number; // 달 방위 (°)
   moonEl: number; // 달 고도 (°)
+  skyRotation: number; // 하늘 전체(달·은하수·별) 방위 회전 (°). 서로 간격은 그대로 두고 함께 돌린다
   starDensity: number;
   starBright: number;
   starTwinkle: number; // 별 반짝임 세기 (밝기 ±)
@@ -240,17 +242,19 @@ export const useLab = create<LabState>(() => ({
     grainAmount: 0.08,
     grainSize: 0.67,
     grainDark: 0.05,
-    camAngle: 65.7,
-    camHeight: 1.55,
-    camDistance: 9.9,
-    homeAngle: -1, // 11-23: 35 -> 3.5 -> -1, 거리 1.7 -> 1.1 -> 0.8, 높이 0.35 -> 0.16 -> 0.05 (사용자 결정)
-    homeDistance: 0.8,
-    homeLift: 0.05,
-    homeShift: 0.2,
+    camAngle: 51, // 11-23 사용자 결정: 방위 65.7 -> 51, 높이 1.55 -> 1.25, 거리 9.9 -> 10
+    camHeight: 1.25,
+    camDistance: 10,
+    homeAngle: 1, // 11-23 사용자 결정: 방위 35 -> 1, 거리 1.7 -> 1.5, 높이 0.35 -> 0.2, 시야 이동 0.2 -> 0.22
+    homeDistance: 1.5, // 11-23: 0.8 -> 1.5
+    homeLift: 0.2,
+    homeShift: 0.22,
     homePanX: 0,
-    homePanY: 0,
+    homePanY: 0.01,
+    homePanYPortrait: 0.15, // 세로 화면에서만. 가로 화면은 homePanY
     moonAz: -143,
     moonEl: 18.5,
+    skyRotation: 120, // 11-23 사용자 결정. 달 실제 방위 = -143 + 120 = -23°
     starDensity: 1,
     starBright: 0.3,
     starTwinkle: 0.6,
