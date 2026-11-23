@@ -172,7 +172,7 @@ const fragmentShader = /* glsl */ `
     color *= 0.6 + vWind * 0.8;
     // 퍼걸러 아래 등의 빛: 수평 거리 제곱으로 줄어드는 따뜻한 색을 잎 끝에 더한다
     vec2 d = vWorld.xz - uLampPos.xz;
-    color += uLampColor * uLampIntensity * 0.05 * vHeight / (1.0 + dot(d, d) * 0.6);
+    color += uLampColor * uLampIntensity * vHeight / (1.0 + dot(d, d) * 0.6);
     // 번개: 하늘에서 오는 빛이라 위를 향한 잎끝이 더 밝고, 바람 마루도 살짝 더 번쩍인다
     color += uFlashColor * uFlash * (0.04 + 0.22 * vHeight * vHeight) * (0.8 + vWind * 0.4);
     // 땅이 투명해지며 뒤의 어두운 하늘에 녹아드는 것처럼, 가장자리 잎은 같은 어두운 색으로 섞는다
@@ -438,7 +438,8 @@ export default function Grass({
     u.uWindSpeed.value = n.windSpeed;
     u.uLampPos.value.fromArray(n.lampPos);
     u.uLampColor.value.set(n.lampColor);
-    u.uLampIntensity.value = n.lampOn ? n.lampIntensity : 0;
+    // 실험실 "잔디에 비친 등빛" 배율을 곱해 넘긴다 (기본 0.05)
+    u.uLampIntensity.value = n.lampOn ? n.lampIntensity * n.grassLampGlow : 0;
   });
 
   return (

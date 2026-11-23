@@ -209,11 +209,18 @@ L_SH = 0.15
 shade.lathe([(0.0, -0.004), (0.020, -0.004), (0.028, 0.002), (0.086, L_SH), (0.0895, L_SH + 0.002),
              (0.089, L_SH + 0.006), (0.085, L_SH + 0.004), (0.0835, L_SH - 0.002), (0.026, 0.006), (0.0, 0.006)],
             "M_brass", base=arm_end, axis=shade_dir, segments=64, sharp=(2, 7))
+# 전구: 갓 밖에서도 보이게 크게(1.35배) 하고 입구 쪽으로 내렸다 (11-23: 갓 바닥에서 0.05 -> 0.085, 입구는 0.15).
+# 책상 조명(LAMP_desk)도 이 자리로 따라간다. 갓 바닥에서 전구 목까지는 검은 소켓이 잇는다
+BULB_K = 1.35
+bulb_pos = arm_end + shade_dir * 0.085
+bulb_base = bulb_pos - shade_dir * 0.022 * BULB_K
+shade.cone(arm_end + shade_dir * 0.004, shade_dir, 0.0125, 0.0115, (bulb_base - arm_end).length - 0.002,
+           "M_steel_black", segments=24, smooth=True)
 shade_obj = shade.finish()
-bulb_pos = arm_end + shade_dir * 0.05
 bulb = geo.Part("DESK_lamp_bulb", col, desk_root, seed=123)
-bulb.lathe([(0.0, 0.0), (0.010, 0.002), (0.020, 0.012), (0.024, 0.026), (0.022, 0.040), (0.014, 0.050),
-            (0.0, 0.053)], "E_lamp", base=bulb_pos - shade_dir * 0.022, axis=shade_dir, segments=24)
+bulb.lathe([(r * BULB_K, h * BULB_K) for r, h in
+            [(0.0, 0.0), (0.010, 0.002), (0.020, 0.012), (0.024, 0.026), (0.022, 0.040), (0.014, 0.050), (0.0, 0.053)]],
+           "E_lamp", base=bulb_base, axis=shade_dir, segments=24)
 bulb.finish()
 # 천 전선: 받침 뒤에서 책상 위를 지나 뒤 모서리로 넘어가 바닥까지
 cable = geo.Part("DESK_lamp_cable", col, desk_root, seed=124)
@@ -275,7 +282,7 @@ finish(hang, bevel=0)
 
 # ---------------------------------------------------------------- 머그 (돌림판 단면, 손잡이, 커피)
 mug = geo.Part("DESK_mug", col, desk_root, seed=141)
-mx, mz = 0.40, 0.10
+mx, mz = 0.3847, -0.0393  # 11-23: 사용자가 Blender에서 옮긴 자리 (책상 로컬. 책상을 옮긴 만큼 뺐다). 손잡이는 맥북 반대쪽
 base = V3(mx, 0, mz)
 lathe_y(mug, [(0.0, 0.003), (0.030, 0.003), (0.031, 0.0), (0.036, 0.0), (0.040, 0.004), (0.0405, 0.030),
               (0.042, 0.070), (0.043, 0.092), (0.0425, 0.0945), (0.0392, 0.0945), (0.0388, 0.090), (0.0378, 0.050),
@@ -293,7 +300,7 @@ y = 0.0
 for (bw_, bt, bd, rot, mat) in ((0.245, 0.034, 0.172, 6, "M_book_a"), (0.225, 0.026, 0.158, -4, "M_book_b"),
                                 (0.205, 0.022, 0.142, 11, "M_book_a")):
     c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
-    cx0, cz0 = -0.43, 0.04
+    cx0, cz0 = -0.4571, -0.0287  # 11-23: 사용자가 Blender에서 옮긴 자리 (책상 로컬. 책상을 옮긴 만큼 뺐다)
     U = Vector((c, s, 0))  # three에서 y축 회전 -> Blender z축 회전
     V = Vector((-s, c, 0))
     ct = 0.0025  # 표지 두께
@@ -311,10 +318,13 @@ for (bw_, bt, bd, rot, mat) in ((0.245, 0.034, 0.172, 6, "M_book_a"), (0.225, 0.
 books_obj = finish(books, bevel=0.0012, segments=1)
 
 note = geo.Part("DESK_notebook", col, desk_root, seed=161)
-c, s = math.cos(math.radians(-14)), math.sin(math.radians(-14))
+# 11-23: (-0.25, 0.23, -14°)에 있을 때 맥북 왼쪽 아래에 깔려 있었다 -> (-0.45, 0.23, -4°)로 뺐고,
+# 그 뒤 사용자가 Blender에서 다시 옮겼다 (책상 중심 둘레로 -16.3° 돌리고 밀었다 -> 노트 중심과 각도로 옮겨 적음)
+NOTE_X, NOTE_Z, NOTE_ROT = -0.3522, 0.1778, -20.3191  # 책상 로컬 (책상을 옮긴 만큼 뺐다)
+c, s = math.cos(math.radians(NOTE_ROT)), math.sin(math.radians(NOTE_ROT))
 U, V = Vector((c, s, 0)), Vector((-s, c, 0))
 nw, nd, nt = 0.21, 0.148, 0.013
-o = V3(-0.25, 0, 0.23) - U * (nw / 2) - V * (nd / 2)
+o = V3(NOTE_X, 0, NOTE_Z) - U * (nw / 2) - V * (nd / 2)
 note.block(o, U, V, UP, (nw, nd, 0.0016), "M_leather")
 note.block(o + UP * (nt - 0.0016), U, V, UP, (nw, nd, 0.0016), "M_leather")
 note.block(o + U * 0.0015 + V * 0.002 + UP * 0.0016, U, V, UP, (nw - 0.003, nd - 0.004, nt - 0.0032), "M_paper")
@@ -329,8 +339,12 @@ note.tube([rb + UP * (nt * 0.5) + V * 0.002, rb - V * 0.012 + UP * 0.0012, rb - 
           0.0016, "M_book_b", sides=4, caps=True, smooth=True)
 note_obj = finish(note, bevel=0.0008, segments=1)
 pen = geo.Part("DESK_pen", col, desk_root, seed=162)
-pen_a = V3(-0.31, 0.0185, 0.25)
-pen_b = pen_a + Vector((0.13, 0.05, 0))
+# 펜은 노트 위에 노트와 함께 놓인다. 노트 각도 -4°일 때 정한 자리를 노트 기준(U, V)으로 바꿔 둔다
+c0, s0 = math.cos(math.radians(-4)), math.sin(math.radians(-4))
+U0, V0 = Vector((c0, s0, 0)), Vector((-s0, c0, 0))
+off, pd0 = V3(-0.06, 0, 0.02), Vector((0.13, 0.05, 0))
+pen_a = V3(NOTE_X, 0.0185, NOTE_Z) + U * off.dot(U0) + V * off.dot(V0)
+pen_b = pen_a + U * pd0.dot(U0) + V * pd0.dot(V0)
 pdir = (pen_b - pen_a).normalized()
 L_PEN = (pen_b - pen_a).length
 pen.lathe([(0.0, 0.0), (0.0012, 0.0), (0.0035, 0.012), (0.0046, 0.030), (0.0048, L_PEN * 0.58),

@@ -31,7 +31,6 @@ TEXTURES = {
     "pine_bark": BASE + ["Displacement"],  # 장작 껍질
     "rough_linen": BASE,  # 펜던트 갓
     "hessian_230": BASE,  # 의자 방석
-    "stretch_poplin": BASE,  # 우산 천
     "book_pattern": ["col1", "col2", "nor_gl", "Rough"],  # 책 표지 (색이 두 가지)
     "brown_leather": BASE,  # 노트 표지
 }

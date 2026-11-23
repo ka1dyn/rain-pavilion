@@ -2,7 +2,7 @@
 
 A: 앞 왼쪽 기둥 (가장 무성): 기둥을 감고 올라 왼쪽 처마 보와 앞 평보로 뻗고, 처마 밑을 지나 띠장까지 간다.
 B: 뒤 오른쪽 기둥 (중간): 오른쪽 처마 보와 뒤 평보 일부. 홈 화면 오른쪽 끝을 감싼다.
-C: 앞 오른쪽 기둥 (조금): 바깥면만. 우산이 기댄 안쪽 면은 비운다.
+C: 앞 오른쪽 기둥 (조금): 바깥면만. 안쪽 면 아래는 비운다 (예전 우산 자리. 덩굴 모양을 그대로 두려고 남겼다).
 
 뿌리는 데크 모서리 바깥 땅이고, 둘레 땅을 같은 덩굴이 조금 덮는다.
 카메라 기준 금지 구역(홈: 제목 뒤와 맥북 둘레, 탐험: 입구 가운데)에 들어가는 줄기는 거기서 멈추고 잎은 뺀다.
@@ -267,7 +267,7 @@ vineB = grow_all(make_vine("B", 202), B_mains, B_tendrils, [P.VINE_PATCHES[1]], 
 
 
 # ---------------------------------------------------------------- C: 앞 오른쪽 기둥 (조금, 바깥면만)
-def umbrella_zone(q):
+def inner_face_zone(q):
     lx, ly, lz = q.x, q.z, -q.y
     return lx < P.POST_X - h + 0.02 and lz < P.POST_Z + h + 0.01 and ly < 1.3
 
@@ -281,7 +281,7 @@ C_mains = [
     (root_path(1.82, 1.82, spC2[0]) + spC2, 0.0055, 0.0025),
 ]
 C_tendrils = tendril_row([(px + 0.01, P.POST_TOP + 0.01, P.POST_Z + 0.20)], [0.55], (1, 0, 0))
-vineC = grow_all(make_vine("C", 303, block_extra=umbrella_zone), C_mains, C_tendrils, [P.VINE_PATCHES[2]],
+vineC = grow_all(make_vine("C", 303, block_extra=inner_face_zone), C_mains, C_tendrils, [P.VINE_PATCHES[2]],
                  density=0.40)
 
 # ---------------------------------------------------------------- 메시

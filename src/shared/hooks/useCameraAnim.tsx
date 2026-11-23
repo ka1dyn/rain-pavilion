@@ -32,14 +32,32 @@ export const homePose = (): { pos: Wpos; target: Wpos } => {
   const a = (n.homeAngle * Math.PI) / 180;
   const ux = (dx * Math.cos(a) - dz * Math.sin(a)) / len;
   const uz = (dx * Math.sin(a) + dz * Math.cos(a)) / len;
-  return {
-    pos: {
-      x: target.x + ux * n.homeDistance,
-      y: target.y + n.homeLift,
-      z: target.z + uz * n.homeDistance,
-    },
-    target: { ...target },
+  const cam = {
+    x: target.x + ux * n.homeDistance,
+    y: target.y + n.homeLift,
+    z: target.z + uz * n.homeDistance,
   };
+  // 패닝: 카메라와 보는 점을 함께 카메라의 오른쪽·위 방향으로 옮긴다 (보는 방향은 그대로라 맥북이 비스듬해지지 않는다)
+  const fx = target.x - cam.x;
+  const fy = target.y - cam.y;
+  const fz = target.z - cam.z;
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  const rl = Math.hypot(fz, fx) || 1;
+  const right = { x: -fz / rl, y: 0, z: fx / rl }; // forward × 월드 위
+  const up = {
+    // right × forward
+    x: (right.y * fz - right.z * fy) / fl,
+    y: (right.z * fx - right.x * fz) / fl,
+    z: (right.x * fy - right.y * fx) / fl,
+  };
+  const px = n.homePanX;
+  const py = n.homePanY;
+  const pan = (p: Wpos): Wpos => ({
+    x: p.x + right.x * px + up.x * py,
+    y: p.y + right.y * px + up.y * py,
+    z: p.z + right.z * px + up.z * py,
+  });
+  return { pos: pan(cam), target: pan(target) };
 };
 
 interface Move {

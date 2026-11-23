@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useLab } from "@/features/lab/store";
+import { DESK_LAMP_REF, LAMP_REF, useLab } from "@/features/lab/store";
 import ReflectLayer from "../components/ReflectLayer";
 import { Splashes } from "../rain/Splashes";
 import { useSceneMaterials } from "./materials";
@@ -14,8 +14,8 @@ import { useSceneGLTF } from "./useSceneGLTF";
 //   outdoor: 디딤돌, 정원등, 벤치, 우산, 장작
 // 재질(M_*)은 materials.ts에서 Lambert·Phong + 스캔 텍스처로 바꾼다 (PBR은 쓰지 않는다).
 // 발광 재질(이름이 E_로 시작)은 조명 계산이 없는 MeshBasicMaterial로 바꾸고,
-// 펜던트·스탠드(E_lamp)는 실험실 등 색·세기를 따라간다. 정원등(E_light)은 고정된 따뜻한 빛이다.
-// 리넨 갓(M_linen)은 등 빛이 비쳐 보이도록 emissive가 같은 등 색·세기를 따라간다.
+// 펜던트·스탠드(E_lamp)는 실험실 등 색·세기를 따라간다. 정원등(E_light)은 실험실 "정원등 색·발광"을 따른다.
+// 리넨 갓(M_linen)은 등 빛이 비쳐 보이도록 emissive가 같은 등 색·세기를 따라간다 ("갓 발광").
 
 const URL = {
   pavilion: "/models/scene/pavilion.glb",
@@ -24,46 +24,70 @@ const URL = {
   outdoor: "/models/scene/outdoor.glb",
 };
 
-// 등 세기 4일 때의 발광 밝기 (톤 매핑 전 선형값). 1보다 크면 톤 매핑에서 하얗게 타며 빛나 보인다
-const LAMP_GLOW = 2.2;
-const GARDEN_GLOW = new THREE.Color("#ffb36b").multiplyScalar(1.6);
+// 발광 밝기는 톤 매핑 전 선형값이다. 1보다 크면 톤 매핑에서 하얗게 타며 빛나 보인다.
+//   전구: 실험실 "전구 발광" (기본 등 세기 LAMP_REF일 때 값, 세기에 비례). 정원등: "정원등 발광" (11-23: 1.6 -> 1.0, 정자보다 덜 튀게)
 
 function useGlowMaterials(scene: THREE.Object3D) {
   return useMemo(() => {
     const lamp: THREE.MeshBasicMaterial[] = [];
+    let desk: THREE.MeshBasicMaterial | null = null; // 책상 스탠드 전구 (펜던트 전구와 따로 밝기를 정한다)
+    const garden: THREE.MeshBasicMaterial[] = [];
     const cache = new Map<THREE.Material, THREE.MeshBasicMaterial>();
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const src = mesh.material as THREE.Material;
       if (!src.name.startsWith("E_")) return;
+      if (mesh.name === "DESK_lamp_bulb") {
+        desk ??= new THREE.MeshBasicMaterial({ name: "E_lamp_desk" });
+        mesh.material = desk;
+        return;
+      }
       let basic = cache.get(src);
       if (!basic) {
         basic = new THREE.MeshBasicMaterial({ name: src.name });
-        if (src.name === "E_light") basic.color.copy(GARDEN_GLOW);
+        if (src.name === "E_light") garden.push(basic);
         else lamp.push(basic);
         cache.set(src, basic);
       }
       mesh.material = basic;
     });
-    return lamp;
+    return { lamp, desk, garden };
   }, [scene]);
 }
 
-// 펜던트·스탠드 발광을 등 색·세기에 맞춘다. 값이 바뀐 프레임에만 색을 다시 계산한다
-function useLampGlow(materials: THREE.MeshBasicMaterial[], shades: THREE.MeshLambertMaterial[] = []) {
-  const last = useRef("");
+// 정원등 발광을 실험실 색·세기에 맞춘다. 값이 바뀐 프레임에만 다시 계산한다
+function useGardenGlow(materials: THREE.MeshBasicMaterial[]) {
+  const last = useRef<{ key: string; list: unknown }>({ key: "", list: null });
   useFrame(() => {
     const s = useLab.getState().scene;
-    const key = `${s.lampOn}|${s.lampColor}|${s.lampIntensity}`;
-    if (key === last.current) return;
-    last.current = key;
-    const k = s.lampOn ? (LAMP_GLOW * s.lampIntensity) / 4 : 0.02;
+    const key = `${s.gardenColor}|${s.gardenGlow}`;
+    if (key === last.current.key && materials === last.current.list) return;
+    last.current = { key, list: materials };
+    for (const m of materials) m.color.set(s.gardenColor).multiplyScalar(s.gardenGlow);
+  });
+}
+
+// 펜던트·스탠드 발광을 등 색·세기에 맞춘다. 값이 바뀐 프레임에만 색을 다시 계산한다
+function useLampGlow(
+  materials: THREE.MeshBasicMaterial[],
+  desk: THREE.MeshBasicMaterial | null,
+  shades: THREE.MeshLambertMaterial[],
+) {
+  // 값이 같아도 재질 목록이 바뀌면 다시 칠한다. 값만 보면 처음 칠한 뒤 새로 만든 재질(같은 값)이 발광 0으로 남는다
+  const last = useRef<{ key: string; lists: unknown[] }>({ key: "", lists: [] });
+  useFrame(() => {
+    const s = useLab.getState().scene;
+    const key = `${s.lampOn}|${s.deskLampOn}|${s.lampColor}|${s.lampIntensity}|${s.deskLampIntensity}|${s.bulbGlow}|${s.deskBulbGlow}|${s.shadeGlow}`;
+    const lists = [materials, desk, shades];
+    if (key === last.current.key && lists.every((l, i) => l === last.current.lists[i])) return;
+    last.current = { key, lists };
+    const k = s.lampOn ? (s.bulbGlow * s.lampIntensity) / LAMP_REF : 0.02;
     for (const m of materials) m.color.set(s.lampColor).multiplyScalar(k);
-    for (const m of shades) {
-      const g = s.lampOn ? ((m.userData.lampGlow as number) * s.lampIntensity) / 4 : 0;
-      m.emissive.set(s.lampColor).multiplyScalar(g);
-    }
+    const kd = s.lampOn && s.deskLampOn ? (s.deskBulbGlow * s.deskLampIntensity) / DESK_LAMP_REF : 0.02;
+    desk?.color.set(s.lampColor).multiplyScalar(kd);
+    const g = s.lampOn ? (s.shadeGlow * s.lampIntensity) / LAMP_REF : 0;
+    for (const m of shades) m.emissive.set(s.lampColor).multiplyScalar(g);
   });
 }
 
@@ -101,15 +125,16 @@ export function Vines() {
 export function DeskSet() {
   const { scene } = useSceneGLTF(URL.desk);
   const shades = useSceneMaterials(scene);
-  const lamp = useGlowMaterials(scene);
-  useLampGlow(lamp, shades);
+  const { lamp, desk } = useGlowMaterials(scene);
+  useLampGlow(lamp, desk, shades);
   return <primitive object={scene} />;
 }
 
 export function Outdoor() {
   const { scene } = useSceneGLTF(URL.outdoor);
   useSceneMaterials(scene);
-  useGlowMaterials(scene);
+  const { garden } = useGlowMaterials(scene);
+  useGardenGlow(garden);
   return (
     <ReflectLayer>
       <primitive object={scene} />

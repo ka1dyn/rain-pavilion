@@ -25,7 +25,6 @@ const SETS = {
   rough_linen: "diff",
   pine_bark: "diff",
   hessian_230: null,
-  stretch_poplin: null,
   blue_metal_plate: null,
   book_pattern: null,
 };
