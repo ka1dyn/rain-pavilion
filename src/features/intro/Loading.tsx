@@ -4,28 +4,16 @@ import { useProgress } from "@react-three/drei";
 import { Headphones } from "lucide-react";
 import { useCameraBlock, useReady, useStart } from "@/shared/stores";
 import { strikeLightning } from "@/features/scene/lightningUniforms";
-import usePreloadImage from "@/shared/hooks/usePreloadImage";
-import { PUBLIC_IMAGES } from "@/shared/constants/images";
 import { playDrop } from "./drop";
-import { TITLE_TEXTURE } from "./Cinematic";
+import { startIntroAssets, useIntroAssets } from "./assets";
 
 // 인트로: 일부러 단조롭게 둔다. 어두운 단색 위에 소리 확인(물방울 소리, drop.ts)과 진행 바, 다 되면 Enter뿐이다.
+// 진행 바는 실제로 불러오는 것들을 하나씩 센다: 3D 모델·텍스처·소리(three 로딩 매니저), 이미지·글꼴(assets.ts),
+// 장면 첫 프레임(셰이더 컴파일·텍스처 올리기). 전부 끝나야 Enter가 나온다. 기다리는 동안 소리 확인을 해 보게 한다.
 // Enter를 누르면 페이드 없이 바로 전체 장면으로 끊고(하드컷), 같은 순간 번개와 천둥이 친다.
 // 이어지는 제목·카메라 이동은 Cinematic.tsx가 한다.
 // 소리를 켜려면 사용자의 클릭이 필요해서(브라우저 자동재생 정책) 자동으로 넘어가지 않는다.
 
-// 맥북 화면과 오프닝 제목에서 바로 쓰는 이미지. 배열을 모듈에 둬서 렌더마다 새 배열이 되지 않게 한다
-const PRELOAD = [
-  PUBLIC_IMAGES.LOGO,
-  PUBLIC_IMAGES.DOG,
-  PUBLIC_IMAGES.DOG_THUMBNAIL,
-  PUBLIC_IMAGES.BIKE_THUMBNAIL,
-  PUBLIC_IMAGES.CITY_THUMBNAIL,
-  PUBLIC_IMAGES.FOLDER,
-  TITLE_TEXTURE, // 오프닝 제목 돌 질감 (Enter 뒤 1.2초에 바로 보여야 한다)
-];
-// 파일 내려받기가 진행 바의 이만큼, 나머지는 첫 프레임(셰이더 컴파일·텍스처 올리기)과 이미지
-const LOAD_SHARE = 0.9;
 // Enter 뒤 장면이 이만큼 그려진 다음에 인트로를 걷는다. 멈춰 있던 렌더 루프가 다시 돌며 생기는 첫 끊김을 가린다
 const CUT_AFTER_FRAMES = 2;
 
@@ -34,9 +22,12 @@ export default function Loading() {
   const setIntroDone = useStart((state) => state.setIntroDone);
   const setCinematic = useStart((state) => state.setCinematic);
   const frameReady = useReady((state) => state.frameReady);
-  const { isReady: preloadReady } = usePreloadImage(PRELOAD);
-  const { progress: loaded, total } = useProgress();
-  const ready = frameReady && preloadReady;
+  // three 로딩 매니저: 모델(GLB)·KTX2 텍스처·소리 파일. total은 Suspense가 새 파일을 찾을 때마다 늘어난다
+  const { loaded, total, active } = useProgress();
+  const assets = useIntroAssets();
+  useEffect(startIntroAssets, []);
+  const filesDone = total > 0 && !active && loaded >= total;
+  const ready = filesDone && frameReady && assets.done >= assets.total;
   const [entered, setEntered] = useState(false);
   const [tested, setTested] = useState(false);
   const [ripples, setRipples] = useState<number[]>([]);
@@ -49,11 +40,13 @@ export default function Loading() {
     setRipples((r) => [...r, id]);
   };
 
-  // 진행률은 줄어들지 않게 한다 (내려받을 파일이 중간에 늘면 로더 진행률이 잠깐 내려간다)
+  // 진행률 = 끝난 항목 수 / 전체 항목 수 (파일 하나, 이미지 하나, 글꼴 하나, 첫 프레임 하나를 각각 한 칸으로).
+  // 줄어들지 않게 한다 (Suspense가 새 파일을 찾으면 전체 수가 늘어 비율이 잠깐 내려간다)
   const shown = useRef(0);
-  const target = ready
-    ? 100
-    : (total ? loaded : 0) * LOAD_SHARE + (frameReady ? 5 : 0) + (preloadReady ? 5 : 0);
+  const doneCount = loaded + assets.done + (frameReady ? 1 : 0);
+  const totalCount = Math.max(total, loaded) + assets.total + 1;
+  // 다 끝나기 전에는 99%에서 멈춘다 (100%는 Enter가 나오는 순간)
+  const target = ready ? 100 : Math.min(99, (doneCount / totalCount) * 100);
   shown.current = Math.min(100, Math.max(shown.current, target));
   const percent = Math.round(shown.current);
 
