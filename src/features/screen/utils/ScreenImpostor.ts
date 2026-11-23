@@ -1,6 +1,5 @@
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
 import { SCREEN_PX } from "../constants";
-import { useReady } from "@/shared/stores";
 import { useBgImageStore, useModalStore, useModalViewStore } from "../stores";
 import * as THREE from "three";
 
@@ -207,7 +206,6 @@ export class ScreenImpostor {
       useBgImageStore.subscribe(mark),
       useModalStore.subscribe(mark),
       useModalViewStore.subscribe(mark),
-      useReady.subscribe(mark),
     ];
   }
 
@@ -377,18 +375,6 @@ export class ScreenImpostor {
     ctx.clip();
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
-
-    if (!useReady.getState().screenReady) {
-      // 부팅 화면: 검은 바탕에 로고
-      const logo = image(PUBLIC_IMAGES.LOGO, mark);
-      if (logo) {
-        const lw = 384;
-        const lh = (lw * logo.naturalHeight) / logo.naturalWidth;
-        ctx.drawImage(logo, (w - lw) / 2, (h - lh) / 2, lw, lh);
-      }
-      ctx.restore();
-      return;
-    }
 
     // 배경 이미지 (opacity-60)
     const bg = image(useBgImageStore.getState().path, mark);

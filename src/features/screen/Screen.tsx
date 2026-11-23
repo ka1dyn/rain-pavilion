@@ -1,6 +1,5 @@
-import Booting from "./components/Booting";
 import Home from "./components/Home";
-import { useCameraInit, useOverlay, useReady, useDive, OverlayTypes } from "@/shared/stores";
+import { useCameraInit, useOverlay, useDive, OverlayTypes } from "@/shared/stores";
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -44,7 +43,6 @@ export default function Screen({ ...props }: screenProps) {
       setCameraPos: state.setPos,
     })),
   );
-  const screenReady = useReady((state) => state.screenReady);
   const dive = useDive((state) => state.dive);
   const type = useOverlay((state) => state.type);
   const lab = useLab((state) => state.screen);
@@ -303,7 +301,7 @@ export default function Screen({ ...props }: screenProps) {
             ref={contentRef}
             className="w-full h-full @container-[size] font-pretendard"
           >
-            {screenReady ? <Home /> : <Booting />}
+            <Home />
           </div>
         </Html>
       )}

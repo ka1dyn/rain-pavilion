@@ -10,10 +10,8 @@ export interface StartType {
 export interface ReadyType {
   frameReady: boolean;
   textureReady: boolean;
-  screenReady: boolean;
   setFrameReady: (newState: boolean) => void;
   setTextureReady: (newState: boolean) => void;
-  setScreenReady: (newState: boolean) => void;
 }
 
 export const useStart = create<StartType>((set) => ({
@@ -30,14 +28,10 @@ export const useStart = create<StartType>((set) => ({
 export const useReady = create<ReadyType>((set) => ({
   frameReady: false,
   textureReady: false,
-  screenReady: false,
   setFrameReady: (newState: boolean) => {
     set({ frameReady: newState });
   },
   setTextureReady: (newState: boolean) => {
     set({ textureReady: newState });
-  },
-  setScreenReady: (newState: boolean) => {
-    set({ screenReady: newState });
   },
 }));
