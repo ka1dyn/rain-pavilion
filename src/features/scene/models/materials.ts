@@ -1,5 +1,6 @@
 import { useThree } from "@react-three/fiber";
-import { use, useMemo } from "react";
+import { use, useEffect, useMemo } from "react";
+import { useLab } from "@/features/lab/store";
 import * as THREE from "three";
 import { ktx2Loader } from "./useSceneGLTF";
 
@@ -119,12 +120,41 @@ function build(name: string, spec: Spec, tex: Map<string, THREE.Texture>, vertex
 
 const cache = new Map<string, THREE.Material>();
 
-/** GLB 장면의 M_* 재질을 바꾼다. 텍스처를 다 읽을 때까지 Suspense로 기다린다. 등 빛을 받는 재질 목록을 돌려준다 */
+// 실험실 비교용: 같은 텍스처·색·꼭짓점 AO를 쓰는 MeshStandardMaterial 사본 (조명 모델만 다르다)
+const pbrCopies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+function toStandard(m: THREE.Material) {
+  let s = pbrCopies.get(m);
+  if (!s) {
+    const src = m as THREE.MeshLambertMaterial | THREE.MeshPhongMaterial;
+    s = new THREE.MeshStandardMaterial({
+      name: src.name,
+      color: src.color,
+      map: src.map,
+      normalMap: src.normalMap,
+      normalScale: src.normalScale,
+      vertexColors: src.vertexColors,
+      side: src.side,
+      roughness: src instanceof THREE.MeshPhongMaterial ? 0.4 : 0.85,
+      metalness: 0,
+    });
+    s.emissive = src.emissive; // 리넨 갓의 등 빛을 같이 따라가게 같은 Color를 쓴다
+    pbrCopies.set(m, s);
+  }
+  return s;
+}
+
+function applyPbr(pairs: [THREE.Mesh, THREE.Material][], pbr: boolean) {
+  for (const [mesh, m] of pairs) mesh.material = pbr ? toStandard(m) : m;
+}
+
+/** GLB 장면의 M_* 재질을 바꾼다. 텍스처를 다 읽을 때까지 Suspense로 기다린다. 등 빛을 받는 재질 목록을 돌려준다.
+ *  실험실 "모델 재질 PBR 비교"를 켜면 같은 텍스처의 MeshStandardMaterial로 바꿔 그린다. */
 export function useSceneMaterials(scene: THREE.Object3D) {
   const gl = useThree((s) => s.gl);
   const tex = use(loadTextures(gl));
-  return useMemo(() => {
+  const result = useMemo(() => {
     const lampDriven: THREE.MeshLambertMaterial[] = [];
+    const pairs: [THREE.Mesh, THREE.Material][] = [];
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -139,10 +169,13 @@ export function useSceneMaterials(scene: THREE.Object3D) {
         cache.set(key, m);
       }
       mesh.material = m;
+      pairs.push([mesh, m]);
       if (m.userData.lampGlow && !lampDriven.includes(m as THREE.MeshLambertMaterial))
         lampDriven.push(m as THREE.MeshLambertMaterial);
     });
-    return lampDriven;
+    return { lampDriven, pairs };
   }, [scene, tex]);
+  const pbr = useLab((s) => s.pbrModels);
+  useEffect(() => applyPbr(result.pairs, pbr), [pbr, result]);
+  return result.lampDriven;
 }
-
