@@ -6,6 +6,7 @@ import { BASE_FOV } from "../constants/camera";
 import { overviewFov } from "../utils/cameraFit";
 import { homeShift, homeShiftY, viewShift } from "../utils/viewShift";
 import { useLab } from "@/features/lab/store";
+import { homeMotion } from "../utils/homeMotion";
 
 // 전체 장면(overview) 카메라 자세. 실험실 "카메라" 값(정자 중심 방위·높이·거리·좌우 패닝)으로 정한다.
 // 기본값 (11-23): 방위 51°, 높이 1.25m, 조작 범위 상한과 같은 10m, 좌우 패닝 -0.35m.
@@ -92,13 +93,14 @@ export const isCameraMoving = () => !!currentMove && currentMove.progress() < 1;
 
 // 카메라 위치·타깃·FOV·시야 이동을 한 타임라인으로 옮긴다. 위치는 곧은 직선으로 간다
 // (예전에는 먼 이동을 퍼걸러 중심을 돌며 떠올라서 했는데, 카메라가 휘돌아 정신없었다).
+// 만든 타임라인을 돌려준다: 오프닝 연출은 이것을 자기 타임라인에 끼워 넣어 Skip할 때 함께 끝낸다.
 function move({ pos, target, fov, shift, shiftY = 0, duration, ease, onComplete }: Move) {
   const { cameraRef, controlRef } = useCameraInit.getState();
   const camera = cameraRef?.current;
   const controls = controlRef?.current;
   if (!camera || !controls) {
     console.warn("There is no camera");
-    return;
+    return null;
   }
 
   currentMove?.kill();
@@ -121,37 +123,49 @@ function move({ pos, target, fov, shift, shiftY = 0, duration, ease, onComplete 
     0,
   );
   tl.to(viewShift, { value: shift, y: shiftY, duration, ease }, 0);
+  return tl;
+}
+
+// 홈 자세로 가는 이동 (FOV·시야 이동 포함)
+function homeMove(duration: number, ease: GsapEase, onComplete: () => void) {
+  const camera = useCameraInit.getState().cameraRef?.current;
+  return move({
+    ...homePose(),
+    fov: BASE_FOV,
+    shift: camera ? homeShift(camera.aspect) : 0,
+    shiftY: camera ? homeShiftY(camera.aspect) : 0,
+    duration,
+    ease,
+    onComplete,
+  });
+}
+
+// 오프닝 연출에서 전체 장면 → 홈으로 들어가는 이동. 타임라인을 돌려주고, 끝난 뒤 할 일은 연출이 맡는다
+export const introMove = (duration: number, ease: GsapEase) =>
+  homeMove(duration, ease, () => {});
+
+// 오프닝 연출이 끝난 순간: 카메라는 홈 자세에 있으므로 홈 오버레이를 켠다
+export function arriveHome() {
+  useCameraBlock.getState().setCameraBlock(true);
+  // 마우스 시차는 0에서부터 따라가게 해서 도착하자마자 카메라가 튀지 않게 한다
+  homeMotion.current.x = 0;
+  homeMotion.current.y = 0;
+  const o = useOverlay.getState();
+  o.setType(OverlayTypes.HOME);
+  o.setActive(true);
 }
 
 // 홈 ↔ 탐험 이동. 직선이라 예전(2.5s, power3)보다 짧고 부드럽게
 const MOVE = { duration: 2.2, ease: GsapEase.POWER2_INOUT };
 
 export default function useCameraAnim() {
-  // 인트로에서 start를 누른 순간: 카메라는 이미 홈 자세에 있으므로(CameraControl) 바로 홈 오버레이를 켠다
-  const enterHome = useCallback(() => {
-    useCameraBlock.getState().setCameraBlock(true);
-    const o = useOverlay.getState();
-    o.setType(OverlayTypes.HOME);
-    o.setActive(true);
-  }, []);
-
   const toHome = useCallback(() => {
     const o = useOverlay.getState();
     useCameraBlock.getState().setCameraBlock(true);
     o.setLowDpr(false);
     o.setActive(false);
     o.setType(OverlayTypes.HOME);
-    const camera = useCameraInit.getState().cameraRef?.current;
-    const home = homePose();
-    move({
-      ...home,
-      fov: BASE_FOV,
-      shift: camera ? homeShift(camera.aspect) : 0,
-      shiftY: camera ? homeShiftY(camera.aspect) : 0,
-      duration: MOVE.duration,
-      ease: MOVE.ease,
-      onComplete: () => useOverlay.getState().setActive(true),
-    });
+    homeMove(MOVE.duration, MOVE.ease, () => useOverlay.getState().setActive(true));
   }, []);
 
   const toExplore = useCallback(() => {
@@ -203,5 +217,5 @@ export default function useCameraAnim() {
     else toHome();
   }, [toHome, toExplore]);
 
-  return { enterHome, toHome, toExplore, toScreen, back };
+  return { toHome, toExplore, toScreen, back };
 }
