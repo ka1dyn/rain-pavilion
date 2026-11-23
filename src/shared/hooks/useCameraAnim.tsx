@@ -25,7 +25,7 @@ const OVERVIEW_TARGET: Wpos = { x: 0, y: 1, z: 0 };
 // 맥북을 화면 오른쪽에 두는 건 카메라를 돌리지 않고 시야만 옮겨서 한다 (viewShift). 그래서 맥북이 비스듬해지지 않는다.
 export const homePose = (): { pos: Wpos; target: Wpos } => {
   const n = useLab.getState().scene;
-  const { target, pos } = useCameraInit.getState();
+  const { target, pos, cameraRef } = useCameraInit.getState();
   const dx = pos.x - target.x;
   const dz = pos.z - target.z;
   const len = Math.hypot(dx, dz) || 1;
@@ -50,8 +50,10 @@ export const homePose = (): { pos: Wpos; target: Wpos } => {
     y: (right.z * fx - right.x * fz) / fl,
     z: (right.x * fy - right.y * fx) / fl,
   };
+  // 세로 화면(모바일)은 위아래 패닝을 따로 쓴다 (viewShift.ts의 세로 화면 판단과 같은 aspect < 1)
+  const aspect = cameraRef?.current?.aspect ?? window.innerWidth / window.innerHeight;
   const px = n.homePanX;
-  const py = n.homePanY;
+  const py = aspect < 1 ? n.homePanYPortrait : n.homePanY;
   const pan = (p: Wpos): Wpos => ({
     x: p.x + right.x * px + up.x * py,
     y: p.y + right.y * px + up.y * py,

@@ -35,6 +35,7 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D uMilkyTex;
   uniform float uMilky;       // 은하수 세기
   uniform float uMilkyRot;    // 은하수 방위 회전 (라디안)
+  uniform float uSkyRot;      // 하늘 전체(달·은하수·별) 방위 회전 (라디안). 달은 CPU에서 방위에 더한다
   uniform float uStarDensity;
   uniform float uStarBright;
   uniform float uTwinkle;
@@ -149,9 +150,12 @@ const fragmentShader = /* glsl */ `
 
     // 별·은하수는 보이는 곳(지평선 위)에서만 계산한다
     if (skyVis > 0.001) {
+    // 하늘 전체 회전: 보는 방향을 반대로 돌려 읽으면 은하수·별이 달과 같은 방향으로 함께 돈다 (서로 간격 그대로)
+    float ck = cos(uSkyRot), sk = sin(uSkyRot);
+    vec3 d0 = vec3(ck * d.x + sk * d.z, d.y, -sk * d.x + ck * d.z);
     // 은하수: 미리 구운 텍스처 1번 읽기 (방위 회전은 읽을 때 적용)
     float cr = cos(uMilkyRot), sr = sin(uMilkyRot);
-    vec3 md = vec3(cr * d.x - sr * d.z, d.y, sr * d.x + cr * d.z);
+    vec3 md = vec3(cr * d0.x - sr * d0.z, d0.y, sr * d0.x + cr * d0.z);
     vec2 muv = vec2(atan(md.z, md.x) / 6.2831853 + 0.5, asin(clamp(md.y, -1.0, 1.0)) / 3.1415927 + 0.5);
     vec4 milky = textureLod(uMilkyTex, muv, 0.0); // LOD 0: 경도 이음매에서 밉이 튀지 않게
     color += milky.rgb * 0.45 * uMilky * skyVis;
@@ -160,8 +164,8 @@ const fragmentShader = /* glsl */ `
     // 반사에서는 물결로 흐려져 보이지 않으므로 계산하지 않는다
     if (uReflect < 0.5) {
     // (칸 안쪽 여유를 넓힌 만큼 별이 생길 확률을 올려 밀도를 맞춘다)
-    vec3 stars = starLayer(d, 260.0, (0.2 + 0.6 * milky.a * uMilky) * uStarDensity, 0.6, pixAng, 3.1)
-               + starLayer(d, 90.0, 0.4 * uStarDensity, 1.4, pixAng, 11.7);
+    vec3 stars = starLayer(d0, 260.0, (0.2 + 0.6 * milky.a * uMilky) * uStarDensity, 0.6, pixAng, 3.1)
+               + starLayer(d0, 90.0, 0.4 * uStarDensity, 1.4, pixAng, 11.7);
     color += stars * 0.55 * uStarBright * skyVis;
 
     // 별똥별: 꼬리 끝→머리 선분, 최대 4개. 떠 있는 별똥별이 없을 때(uniform 모두 0)는 모든 픽셀이 건너뛰므로 비용이 거의 없다
@@ -322,6 +326,7 @@ export default function Sky() {
           uMilkyTex: { value: null },
           uMilky: { value: 1 },
           uMilkyRot: { value: 0 },
+          uSkyRot: { value: 0 },
           uStarDensity: { value: 1 },
           uStarBright: { value: 1 },
           uTwinkle: { value: 0.15 },
@@ -386,10 +391,11 @@ export default function Sky() {
     // 재질은 메시에서 꺼내 쓴다 (useMemo 값을 직접 고치면 React 컴파일러 규칙에 걸린다)
     const u = (mesh.current.material as THREE.ShaderMaterial).uniforms;
     u.uTime.value = clock.elapsedTime;
-    setMoonDir(n.moonAz, n.moonEl); // uMoonDir가 같은 객체를 참조한다
+    setMoonDir(n.moonAz + n.skyRotation, n.moonEl); // uMoonDir가 같은 객체를 참조한다. 하늘 전체 회전을 더한다
     u.uMilkyTex.value = milky.texture;
     u.uMilky.value = n.milkyWay;
     u.uMilkyRot.value = THREE.MathUtils.degToRad(n.milkyRotation);
+    u.uSkyRot.value = THREE.MathUtils.degToRad(n.skyRotation);
     u.uStarDensity.value = n.starDensity;
     u.uStarBright.value = n.starBright;
     u.uTwinkle.value = n.starTwinkle;

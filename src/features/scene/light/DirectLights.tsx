@@ -32,7 +32,8 @@ export default function DirectLights() {
   const deskLampDistance = useLab((s) => s.scene.deskLampDistance);
   const hemiSky = useLab((s) => s.scene.hemiSky);
   const hemiGround = useLab((s) => s.scene.hemiGround);
-  const moonAz = useLab((s) => s.scene.moonAz);
+  // 달빛 방향은 하늘의 달(달 방위 + 하늘 전체 회전)을 따른다
+  const moonAz = useLab((s) => s.scene.moonAz + s.scene.skyRotation);
   const moonEl = useLab((s) => s.scene.moonEl);
   const scene = useThree((s) => s.scene);
 
