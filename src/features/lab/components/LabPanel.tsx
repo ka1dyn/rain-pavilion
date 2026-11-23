@@ -2,7 +2,7 @@ import { Leva, button, folder, useControls } from "leva";
 import { useEffect } from "react";
 import { DESK_LAMP_REF, IS_MSAA, LAMP_REF, useLab, type LabTool } from "../store";
 import { OverlayTypes, useCameraInit, useOverlay } from "@/shared/stores";
-import { homePose, overviewPosition } from "@/shared/hooks/useCameraAnim";
+import { homePose, overviewPose } from "@/shared/hooks/useCameraAnim";
 import { homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { LAYOUT } from "@/features/scene/models/layout";
 
@@ -143,6 +143,7 @@ export default function LabPanel() {
       "카메라 방위 (°)": { value: 51, min: 0, max: 120, step: 0.5 },
       "카메라 높이 (m)": { value: 1.25, min: 0.6, max: 4, step: 0.05 },
       "카메라 거리 (m)": { value: 10, min: 4, max: 10, step: 0.05 },
+      "카메라 좌우 패닝 (m)": { value: -0.35, min: -2, max: 2, step: 0.01 },
       "홈 방위 (°)": { value: 1, min: -60, max: 60, step: 0.5 },
       "홈 거리 (m)": { value: 1.5, min: 0.3, max: 6, step: 0.05 },
       "홈 높이 (m)": { value: 0.2, min: -0.3, max: 1.5, step: 0.01 },
@@ -294,11 +295,12 @@ export default function LabPanel() {
   }, [msaa]);
 
   // 카메라 슬라이더는 그 자세(전체 장면 = EXPLORE, 홈 = NONE·HOME)에 있을 때 바로 카메라에 반영한다
-  // (이동 애니메이션은 같은 값을 overviewPosition(), homePose()에서 읽는다)
+  // (이동 애니메이션은 같은 값을 overviewPose(), homePose()에서 읽는다)
   const camKey = [
     v["카메라 방위 (°)"],
     v["카메라 높이 (m)"],
     v["카메라 거리 (m)"],
+    v["카메라 좌우 패닝 (m)"],
     v["홈 방위 (°)"],
     v["홈 거리 (m)"],
     v["홈 높이 (m)"],
@@ -316,9 +318,9 @@ export default function LabPanel() {
       const controls = controlRef?.current;
       if (!camera || !controls) return;
       if (type === OverlayTypes.EXPLORE) {
-        const p = overviewPosition();
-        camera.position.set(p.x, p.y, p.z);
-        controls.target.set(0, 1, 0);
+        const { pos, target } = overviewPose();
+        camera.position.set(pos.x, pos.y, pos.z);
+        controls.target.set(target.x, target.y, target.z);
       } else if (type === OverlayTypes.NONE || type === OverlayTypes.HOME) {
         const { pos, target } = homePose();
         camera.position.set(pos.x, pos.y, pos.z);
@@ -382,6 +384,7 @@ export default function LabPanel() {
         camAngle: v["카메라 방위 (°)"],
         camHeight: v["카메라 높이 (m)"],
         camDistance: v["카메라 거리 (m)"],
+        camPanX: v["카메라 좌우 패닝 (m)"],
         homeAngle: v["홈 방위 (°)"],
         homeDistance: v["홈 거리 (m)"],
         homeLift: v["홈 높이 (m)"],
