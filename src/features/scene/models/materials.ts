@@ -1,0 +1,148 @@
+import { useThree } from "@react-three/fiber";
+import { use, useMemo } from "react";
+import * as THREE from "three";
+import { ktx2Loader } from "./useSceneGLTF";
+
+// 장면 모델(Blender GLB)의 재질. GLB 재질 이름(M_*)을 보고 여기서 만든 재질로 바꾼다.
+// 성능: 덩굴 측정에서 비용이 삼각형이 아니라 픽셀마다 도는 PBR(MeshStandardMaterial) 계산이었다.
+//   그래서 PBR을 쓰지 않는다. 무광은 Lambert, 젖거나 윤이 나는 것만 Phong(값싼 정반사)으로 둔다.
+// 질감: Poly Haven 스캔 텍스처(색 + 노멀, KTX2)를 미터 단위 UV에 반복해 붙인다 (public/textures/scene).
+//   짧은 거리 AO는 Blender에서 꼭짓점 색에 구워 왔다 (60_export.py). vertexColors로 기본색에 곱해진다.
+//   잎은 꼭짓점 색에 잎마다 다른 초록도 들어 있다.
+
+const TEX = "/textures/scene";
+
+type Spec = {
+  kind: "lambert" | "phong";
+  color: string; // 텍스처에 곱하는 색 (sRGB). 선형으로는 더 작아지므로(#8c = 0.26) 텍스처가 있으면 흰색 가까이 두고 색조만 바꾼다
+  tex?: string; // 색 텍스처 세트 (노멀도 같은 세트)
+  nor?: string; // 노멀만 쓰는 세트 (색 텍스처 없이)
+  tile?: number; // 텍스처 한 장이 덮는 길이 (m)
+  rot?: boolean; // 결이 세로인 텍스처를 90° 돌린다 (UV U = 부재의 결 방향)
+  normalScale?: number;
+  shininess?: number;
+  specular?: string;
+  double?: boolean;
+  lampGlow?: number; // 등 빛이 비쳐 보이는 정도 (리넨 갓)
+  gain?: number; // 어두운 스캔 텍스처를 밝힌다 (색에 곱하는 선형 배율, 1보다 클 수 있다)
+};
+
+const SPECS: Record<string, Spec> = {
+  // 정자
+  M_charred: { kind: "lambert", tex: "flamed_black_veneer", color: "#ffffff", gain: 1.3, tile: 1.2, normalScale: 1.4 },
+  M_deck: { kind: "lambert", tex: "teak_veneer", color: "#b6a294", tile: 1.6 },
+  M_ceiling: { kind: "lambert", tex: "oak_veneer_05", color: "#fff2dc", tile: 1.0 },
+  M_rafter: { kind: "lambert", tex: "white_oak_veneer", color: "#fff2e2", tile: 1.0, rot: true },
+  M_zinc: { kind: "phong", nor: "blue_metal_plate", color: "#5e6469", tile: 1.5, normalScale: 0.35, shininess: 38, specular: "#3c4146" },
+  M_steel_black: { kind: "phong", color: "#1d1e20", shininess: 30, specular: "#222222" },
+  M_stainless: { kind: "phong", color: "#8c8e90", shininess: 60, specular: "#5a5a5a" },
+  M_stone: { kind: "phong", tex: "mossy_rock", color: "#e4e4dc", gain: 2.4, tile: 0.9, shininess: 28, specular: "#262626" },
+  M_concrete: { kind: "lambert", tex: "brushed_concrete", color: "#e6e6e2", tile: 0.8 },
+  // 실내
+  M_walnut: { kind: "phong", tex: "walnut_veneer_02", color: "#a48c7e", tile: 1.2, shininess: 30, specular: "#161616" },
+  M_oak: { kind: "lambert", tex: "white_oak_veneer", color: "#fff4e6", tile: 0.8, rot: true },
+  M_cord: { kind: "lambert", nor: "hessian_230", color: "#b69c74", tile: 0.15 },
+  M_lounge_leather: { kind: "phong", tex: "brown_leather", color: "#ffd6bc", tile: 0.5, shininess: 18, specular: "#1e1e1e" },
+  M_leather: { kind: "phong", tex: "brown_leather", color: "#9a7866", tile: 0.3, shininess: 18, specular: "#1a1a1a" },
+  M_wool: { kind: "lambert", nor: "hessian_230", color: "#bcae96", tile: 0.25, normalScale: 0.8 },
+  M_linen: { kind: "lambert", tex: "rough_linen", color: "#ffffff", tile: 0.4, lampGlow: 0.35 },
+  M_cloth_cord: { kind: "lambert", color: "#1b1917" },
+  M_brass: { kind: "phong", color: "#a27a3e", shininess: 60, specular: "#7a5c2e" },
+  M_ceramic: { kind: "phong", color: "#d9d3c7", shininess: 70, specular: "#303030" },
+  M_glaze: { kind: "phong", color: "#22262c", shininess: 80, specular: "#444444" },
+  M_coffee: { kind: "phong", color: "#1a0d06", shininess: 100, specular: "#505050" },
+  M_tea: { kind: "phong", color: "#6a3a10", shininess: 100, specular: "#404040" },
+  M_book_a: { kind: "lambert", nor: "book_pattern", color: "#2f4b3d", tile: 0.25 },
+  M_book_b: { kind: "lambert", nor: "book_pattern", color: "#6c2b21", tile: 0.25 },
+  M_paper: { kind: "lambert", color: "#e7e0d0" },
+  M_bamboo: { kind: "lambert", color: "#b8955c" },
+  // 실외 (비를 맞는 것은 Phong으로 젖은 윤기)
+  M_bench: { kind: "phong", tex: "teak_veneer", color: "#cac2b6", tile: 1.0, shininess: 24, specular: "#1c1c1c" },
+  M_umbrella: { kind: "lambert", nor: "stretch_poplin", color: "#8c1d19", tile: 0.2 },
+  M_bark: { kind: "lambert", tex: "pine_bark", color: "#ffffff", tile: 0.6, rot: true },
+  M_endgrain: { kind: "lambert", tex: "oak_veneer_05", color: "#f2dab4", tile: 0.3 },
+  M_splitwood: { kind: "lambert", tex: "white_oak_veneer", color: "#fff0dc", tile: 0.6, rot: true },
+  // 덩굴: 잎은 꼭짓점 색(잎마다 다른 초록 × AO)에 곱한다. 젖은 잎이라 정반사를 조금 준다
+  M_leaf: { kind: "phong", color: "#d0d0d0", shininess: 36, specular: "#3a3a3a", double: true },
+  M_vine: { kind: "lambert", tex: "pine_bark", color: "#b4a494", tile: 0.3, rot: true },
+};
+
+const SETS_WITH_COLOR = new Set(Object.values(SPECS).flatMap((s) => (s.tex ? [s.tex] : [])));
+const NORMAL_SETS = new Set(Object.values(SPECS).flatMap((s) => [s.tex, s.nor].filter(Boolean) as string[]));
+
+// 텍스처는 한 번만 읽는다 (모든 모델이 같은 Promise를 기다린다)
+let texPromise: Promise<Map<string, THREE.Texture>> | null = null;
+function loadTextures(gl: THREE.WebGLRenderer) {
+  if (!texPromise) {
+    const loader = ktx2Loader(gl);
+    const jobs: Promise<[string, THREE.Texture]>[] = [];
+    for (const id of SETS_WITH_COLOR) jobs.push(loader.loadAsync(`${TEX}/${id}_col.ktx2`).then((t) => [`${id}_col`, t]));
+    for (const id of NORMAL_SETS) jobs.push(loader.loadAsync(`${TEX}/${id}_nor.ktx2`).then((t) => [`${id}_nor`, t]));
+    texPromise = Promise.all(jobs).then((list) => new Map(list));
+  }
+  return texPromise;
+}
+
+function placed(src: THREE.Texture, spec: Spec, color: boolean) {
+  // 같은 이미지를 재질마다 다른 반복·회전으로 쓴다 (GPU 텍스처는 공유된다)
+  const t = src.clone();
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  const k = 1 / (spec.tile ?? 1);
+  t.repeat.set(k, k);
+  if (spec.rot) t.rotation = Math.PI / 2;
+  t.anisotropy = 4;
+  t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+function build(name: string, spec: Spec, tex: Map<string, THREE.Texture>, vertexColors: boolean) {
+  const map = spec.tex ? placed(tex.get(`${spec.tex}_col`)!, spec, true) : null;
+  const norId = spec.nor ?? spec.tex;
+  const normalMap = norId ? placed(tex.get(`${norId}_nor`)!, spec, false) : null;
+  const common = {
+    name,
+    color: new THREE.Color(spec.color).multiplyScalar(spec.gain ?? 1),
+    map,
+    normalMap,
+    normalScale: new THREE.Vector2(spec.normalScale ?? 1, spec.normalScale ?? 1),
+    vertexColors,
+    side: spec.double ? THREE.DoubleSide : THREE.FrontSide,
+  };
+  const m =
+    spec.kind === "phong"
+      ? new THREE.MeshPhongMaterial({ ...common, shininess: spec.shininess ?? 30, specular: new THREE.Color(spec.specular ?? "#111111") })
+      : new THREE.MeshLambertMaterial(common);
+  if (spec.lampGlow) m.userData.lampGlow = spec.lampGlow;
+  return m;
+}
+
+const cache = new Map<string, THREE.Material>();
+
+/** GLB 장면의 M_* 재질을 바꾼다. 텍스처를 다 읽을 때까지 Suspense로 기다린다. 등 빛을 받는 재질 목록을 돌려준다 */
+export function useSceneMaterials(scene: THREE.Object3D) {
+  const gl = useThree((s) => s.gl);
+  const tex = use(loadTextures(gl));
+  return useMemo(() => {
+    const lampDriven: THREE.MeshLambertMaterial[] = [];
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const src = mesh.material as THREE.Material;
+      const spec = SPECS[src.name];
+      if (!spec) return;
+      const vc = !!mesh.geometry.getAttribute("color");
+      const key = `${src.name}|${vc}`;
+      let m = cache.get(key);
+      if (!m) {
+        m = build(src.name, spec, tex, vc);
+        cache.set(key, m);
+      }
+      mesh.material = m;
+      if (m.userData.lampGlow && !lampDriven.includes(m as THREE.MeshLambertMaterial))
+        lampDriven.push(m as THREE.MeshLambertMaterial);
+    });
+    return lampDriven;
+  }, [scene, tex]);
+}
+
