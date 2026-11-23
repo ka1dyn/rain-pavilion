@@ -54,6 +54,7 @@ export interface SceneLab {
   camAngle: number; // 전체 장면 카메라: 퍼걸러 중심 방위 (°, atan2(z, x))
   camHeight: number; // 높이 (m)
   camDistance: number; // 타깃(0, 1, 0)까지 거리 (m, 조작 상한 10)
+  camPanX: number; // 전체 장면 카메라 좌우 패닝 (m, 카메라와 타깃을 함께. +면 카메라가 오른쪽으로)
   homeAngle: number; // 홈 카메라: 맥북 화면 정면에서 돌린 방위 (°)
   homeDistance: number; // 화면 중심까지 수평 거리 (m)
   homeLift: number; // 화면 중심보다 높은 정도 (m)
@@ -245,6 +246,7 @@ export const useLab = create<LabState>(() => ({
     camAngle: 51, // 11-23 사용자 결정: 방위 65.7 -> 51, 높이 1.55 -> 1.25, 거리 9.9 -> 10
     camHeight: 1.25,
     camDistance: 10,
+    camPanX: -0.35, // 11-23: 정자 윤곽을 화면 가운데에 (패닝 없으면 -2.1%, -0.35m에서 +0.06%)
     homeAngle: 1, // 11-23 사용자 결정: 방위 35 -> 1, 거리 1.7 -> 1.5, 높이 0.35 -> 0.2, 시야 이동 0.2 -> 0.22
     homeDistance: 1.5, // 11-23: 0.8 -> 1.5
     homeLift: 0.2,

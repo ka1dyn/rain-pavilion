@@ -7,18 +7,29 @@ import { overviewFov } from "../utils/cameraFit";
 import { homeShift, homeShiftY, viewShift } from "../utils/viewShift";
 import { useLab } from "@/features/lab/store";
 
-// 전체 장면(overview) 카메라 위치. 실험실 "카메라" 값(퍼걸러 중심 방위·높이·거리)으로 정한다.
-// 기본값: 기존 위치에서 퍼걸러를 중심으로 24° 돌리고, 1.7m 높이, 조작 범위 상한(10m)에 가까운 9.9m.
-// 달이 화면 왼쪽 위에, 은하수가 오른쪽 끝에 절반쯤 걸린다.
-export const overviewPosition = () => {
+// 전체 장면(overview) 카메라 자세. 실험실 "카메라" 값(정자 중심 방위·높이·거리·좌우 패닝)으로 정한다.
+// 기본값 (11-23): 방위 51°, 높이 1.25m, 조작 범위 상한과 같은 10m, 좌우 패닝 -0.35m.
+// 11-23: 정자 중심을 월드 원점으로 옮겨서 (0, 1, 0)이 곧 정자 중심이다. 비스듬히 보면 가까운 앞 왼쪽 모서리가 커 보여
+// 정자 윤곽이 왼쪽으로 치우치므로 좌우 패닝(camPanX)으로 카메라와 보는 점을 함께 옮겨 윤곽을 가운데에 둔다.
+export const overviewPose = (): { pos: Wpos; target: Wpos } => {
   const n = useLab.getState().scene;
-  const target = { x: 0, y: 1, z: 0 }; // 아래 애니메이션의 컨트롤 타깃과 같다
+  const target = { x: 0, y: 1, z: 0 };
   const dy = n.camHeight - target.y;
   const r = Math.sqrt(Math.max(n.camDistance ** 2 - dy * dy, 0.01));
   const a = (n.camAngle * Math.PI) / 180;
-  return { x: r * Math.cos(a), y: n.camHeight, z: r * Math.sin(a) };
+  const pos = { x: r * Math.cos(a), y: n.camHeight, z: r * Math.sin(a) };
+  // 카메라 오른쪽 = 보는 방향 × 월드 위 (수평). 거리·보는 방향은 그대로다
+  const fx = target.x - pos.x;
+  const fz = target.z - pos.z;
+  const rl = Math.hypot(fx, fz) || 1;
+  const px = (-fz / rl) * n.camPanX;
+  const pz = (fx / rl) * n.camPanX;
+  return {
+    pos: { x: pos.x + px, y: pos.y, z: pos.z + pz },
+    target: { x: target.x + px, y: target.y, z: target.z + pz },
+  };
 };
-const OVERVIEW_TARGET: Wpos = { x: 0, y: 1, z: 0 };
+export const overviewPosition = () => overviewPose().pos;
 
 // 홈(첫 화면) 카메라. 맥북 화면 정면(Screen.tsx가 정한 screen pose의 방향)에서 homeAngle만큼 돌리고,
 // homeDistance만큼 물러나 homeLift만큼 올린 곳에서 화면 중심을 본다.
@@ -185,8 +196,7 @@ export default function useCameraAnim() {
     o.setType(OverlayTypes.EXPLORE);
     const camera = useCameraInit.getState().cameraRef?.current;
     move({
-      pos: overviewPosition(),
-      target: OVERVIEW_TARGET,
+      ...overviewPose(),
       fov: camera ? overviewFov(camera.aspect) : BASE_FOV,
       shift: 0,
       duration: 2.5,
