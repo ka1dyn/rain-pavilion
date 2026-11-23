@@ -96,7 +96,7 @@
   border-radius: 2px;
 }
 
-/* 인트로 문구: 제목 뒤에 차례로 떠오른다 (Loading.tsx) */
+/* 인트로: 로딩이 끝나면 Enter가 떠오른다 (Loading.tsx) */
 .intro-rise {
   opacity: 0;
   animation: introRise 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
@@ -113,18 +113,19 @@
     filter: none;
   }
 }
-.intro-dots::after {
-  content: "";
-  display: inline-block;
-  width: 2.2em;
-  text-align: left;
-  animation: introDots 1.4s steps(4, end) infinite;
+/* 인트로 소리 확인: 물방울이 떨어진 듯 아이콘에서 고리가 한 번 퍼진다 (Loading.tsx) */
+.intro-ripple {
+  animation: introRipple 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
 }
-@keyframes introDots {
-  0% { content: ""; }
-  25% { content: "."; }
-  50% { content: ".."; }
-  75% { content: "..."; }
+@keyframes introRipple {
+  from {
+    transform: scale(0.6);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
 }
 
 /* 가는 밑줄이 왼쪽에서 자라는 링크. position은 components 층에 둬서 Tailwind의 absolute가 이긴다 */
@@ -152,6 +153,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .intro-ripple {
+    animation-duration: 0.4s;
+  }
   .intro-rise {
     animation-duration: 0.01s;
     animation-delay: 0s !important;

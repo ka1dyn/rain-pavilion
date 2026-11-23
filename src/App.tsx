@@ -1,6 +1,7 @@
 import Scene from "@/features/scene/Scene";
 import { useFullscreen, useStart } from "@/shared/stores";
 import Loading from "@/features/intro/Loading";
+import Cinematic from "@/features/intro/Cinematic";
 import { Route } from "wouter";
 import Overlay from "@/features/overlay/components/Overlay";
 import { lazy, Suspense, useEffect } from "react";
@@ -40,6 +41,7 @@ function App() {
               </Suspense>
             )}
             <Overlay />
+            <Cinematic />
             <Scene />
             {!introDone && <Loading />}
           </>

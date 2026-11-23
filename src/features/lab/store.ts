@@ -147,34 +147,8 @@ export interface SceneLab {
   leafTint: string; // 잎을 비쳐 나온 빛의 색조
 }
 
-// 인트로 유리창 셰이더 (intro/rain). 매 프레임 uniform으로 읽으므로 바꾸면 바로 보인다.
-export interface IntroLab {
-  bigCols: number; // 큰 방울 줄 수 (화면 높이 1당)
-  bigSize: number; // 큰 방울 크기 배율
-  smallCols: number; // 작은 흘러내리는 방울 줄 수
-  smallSize: number;
-  speed: number; // 흘러내리는 속도 배율
-  speedVar: number; // 줄마다 속도 차이 (0 = 모두 같음, 0.3 = ±30%)
-  stick: number; // 한 번 도는 동안 붙어 있는 비율 (클수록 오래 멈췄다 빨리 미끄러진다)
-  stickJitter: number; // 붙어 있는 시간이 매번 달라지는 정도
-  stutter: number; // 미끄러질 때 멈칫멈칫하는 정도 (0 = 한 번에 쭉)
-  slide: number; // 큰 방울이 한 번 미끄러지는 거리 (화면 높이 비율). 짧을수록 미끄러질 때 느리다
-  launch: number; // 출발할 때 천천히 붙는 정도 (클수록 오래 기어가다 빨라진다)
-  ease: number; // 멈출 때 감속 길이 (클수록 끝에서 오래 천천히 기어간다)
-  tail: number; // 미끄러질 때 꼬리가 늘어나는 정도
-  wiggle: number; // 길이 굽이치는 정도 (줄 폭 비율)
-  staticAmount: number; // 맺힌 작은 방울 양 (0 ~ 1)
-  staticSize: number; // 맺힌 작은 방울 크기 배율
-  refract: number; // 굴절 세기 (×1e-4)
-  fog: number; // 김 짙기 (0 ~ 1)
-  trailClear: number; // 지나간 길에서 김이 걷히는 정도
-  trailLength: number; // 지나간 길 길이 (화면 높이 비율)
-  edgeDark: number; // 방울 가장자리 어둡기
-  spec: number; // 반사광 세기
-  dropBright: number; // 방울 안 밝기 배율
-  bgBlur: number; // 김 너머 장면 흐림 (반 크기 사본의 blur px)
-  textBlur: number; // 김 너머 제목 흐림 (글자 크기 비율)
-}
+// 오프닝 제목 색 (intro/Cinematic.tsx의 TITLE_COLORS). 써 보고 아니다 싶으면 "white"로 되돌린다
+export type TitleColor = "white" | "blue" | "ochre";
 
 export interface LabState {
   pause: boolean; // 캔버스가 완전히 가려진 동안(시작 화면, dive) 렌더 루프를 멈춘다
@@ -184,10 +158,11 @@ export interface LabState {
   lambert: boolean; // 재질 Lambert 테스트: 맥북을 뺀 PBR 재질을 Lambert 사본으로 바꾼다 (LabMaterials.tsx)
   pbrModels: boolean; // 장면 모델(정자·덩굴·가구·실외)을 같은 텍스처의 MeshStandardMaterial로 바꿔 비교한다 (models/materials.ts)
   environment: boolean;
+  titleColor: TitleColor;
+  titleTexture: boolean; // 오프닝 제목 글자 속을 돌 질감으로 채운다
   models: Record<ModelKey, boolean>;
   screen: ScreenLab;
   scene: SceneLab;
-  intro: IntroLab;
 }
 
 // 펜던트 기본 세기. 전구·갓 발광 값은 이 세기일 때의 밝기로 적고, 등 세기에 비례해 바뀐다
@@ -204,6 +179,8 @@ export const useLab = create<LabState>(() => ({
   post: false,
   lambert: false,
   pbrModels: false,
+  titleColor: "ochre", // 11-23: 누런 노랑으로 결정. 진한 파랑은 "blue", 흰색은 "white"
+  titleTexture: true, // 11-23 시안: 장면 디딤돌 돌 질감
   environment: false, // 환경맵(Lightformer). 켜면 약 +106mW (20 조명과 재질 전력 측정)
   models: {
     pavilion: true,
@@ -334,33 +311,6 @@ export const useLab = create<LabState>(() => ({
     grassLampGlow: 0.05,
     waterLampGlow: 0.02,
     lightningEnvFlash: 0.9,
-  },
-  intro: {
-    bigCols: 10,
-    bigSize: 0.6,
-    smallCols: 20,
-    smallSize: 0.6,
-    speed: 1,
-    speedVar: 0.4,
-    stick: 0.7,
-    stickJitter: 0.4,
-    stutter: 0.3,
-    slide: 0.25,
-    launch: 2.5,
-    ease: 2,
-    tail: 1,
-    wiggle: 0.18,
-    staticAmount: 0.45,
-    staticSize: 1,
-    refract: 2.2,
-    fog: 1,
-    trailClear: 0.7,
-    trailLength: 0.26,
-    edgeDark: 0.51,
-    spec: 0.55,
-    dropBright: 1.04,
-    bgBlur: 21,
-    textBlur: 0.005,
   },
 }));
 

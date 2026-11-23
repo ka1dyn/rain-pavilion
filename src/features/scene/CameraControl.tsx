@@ -10,7 +10,7 @@ import { degToRad } from "three/src/math/MathUtils.js";
 import * as THREE from "three";
 import { type OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useFrame, useThree } from "@react-three/fiber";
-import { homePose, isCameraMoving } from "@/shared/hooks/useCameraAnim";
+import { homePose, isCameraMoving, overviewPose } from "@/shared/hooks/useCameraAnim";
 import { applyViewShift, homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { homeMotion } from "@/shared/utils/homeMotion";
 
@@ -46,10 +46,13 @@ export default function CameraControl() {
     const camera = localCameraRef.current;
     if (!camera) return;
 
-    // Only the overview (EXPLORE) pose widens. NONE (intro) and HOME share the
-    // home pose, which keeps BASE_FOV like the screen close-up.
+    // Only the overview pose widens: EXPLORE, and NONE (intro + opening
+    // cinematic), which starts from the overview. HOME keeps BASE_FOV like the
+    // screen close-up. Mid-tween (the opening move) the tween owns the FOV.
+    const t = typeRef.current;
+    if (t === OverlayTypes.NONE && isCameraMoving()) return;
     camera.fov =
-      typeRef.current === OverlayTypes.EXPLORE
+      t === OverlayTypes.EXPLORE || t === OverlayTypes.NONE
         ? overviewFov(size.width / size.height)
         : BASE_FOV;
     camera.updateProjectionMatrix();
@@ -72,9 +75,12 @@ export default function CameraControl() {
   // prop would teleport the camera to the close-up pose even while in the
   // overview or mid-tween.
   //
-  // - NONE (intro) / HOME: the camera sits at the home pose, which is derived
-  //   from the screen pose, so re-place it whenever `pos` changes, unless a
-  //   tween (toHome) is already moving it. The view shift follows the aspect.
+  // - NONE (intro + opening cinematic): the camera sits at the overview pose
+  //   until the opening move takes it home. Re-place it on resize unless that
+  //   move is running.
+  // - HOME: the camera sits at the home pose, which is derived from the screen
+  //   pose, so re-place it whenever `pos` changes, unless a tween (toHome) is
+  //   already moving it. The view shift follows the aspect.
   // - SCREEN: ease to the re-fitted distance. Skip the run where only the type
   //   flipped; entering the pose is toScreen's job.
   // - EXPLORE: `pos` is irrelevant to the overview pose, leave the camera alone.
@@ -86,7 +92,20 @@ export default function CameraControl() {
 
     if (!camera) return;
 
-    if (type === OverlayTypes.NONE || type === OverlayTypes.HOME) {
+    if (type === OverlayTypes.NONE) {
+      const controls = localControlRef.current;
+      if (!isCameraMoving() && controls) {
+        const o = overviewPose();
+        camera.position.set(o.pos.x, o.pos.y, o.pos.z);
+        controls.target.set(o.target.x, o.target.y, o.target.z);
+        controls.update();
+        viewShift.value = 0;
+        viewShift.y = 0;
+      }
+      return;
+    }
+
+    if (type === OverlayTypes.HOME) {
       const controls = localControlRef.current;
       if (!isCameraMoving() && controls) {
         const home = homePose();
