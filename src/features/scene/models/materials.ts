@@ -30,7 +30,7 @@ type Spec = {
 const SPECS: Record<string, Spec> = {
   // 정자
   M_charred: { kind: "lambert", tex: "flamed_black_veneer", color: "#ffffff", gain: 1.3, tile: 1.2, normalScale: 1.4 },
-  M_deck: { kind: "lambert", tex: "teak_veneer", color: "#b6a294", tile: 1.6 },
+  M_deck: { kind: "lambert", tex: "teak_veneer", color: "#a49c96", tile: 1.6 },
   M_ceiling: { kind: "lambert", tex: "oak_veneer_05", color: "#fff2dc", tile: 1.0 },
   M_rafter: { kind: "lambert", tex: "white_oak_veneer", color: "#fff2e2", tile: 1.0, rot: true },
   M_zinc: { kind: "phong", nor: "blue_metal_plate", color: "#5e6469", tile: 1.5, normalScale: 0.35, shininess: 38, specular: "#3c4146" },
