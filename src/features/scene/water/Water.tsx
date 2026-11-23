@@ -126,7 +126,7 @@ const fragmentShader = /* glsl */ `
     vec3 color = mix(uDeepColor, refl * uWaterTint * 2.0, fresnel);
     // 등 아래 수면에 번지는 따뜻한 빛
     vec3 l = uLampPos - vWorld;
-    color += uLampColor * uLampIntensity * 0.02 / (1.0 + dot(l.xz, l.xz) * 0.8);
+    color += uLampColor * uLampIntensity / (1.0 + dot(l.xz, l.xz) * 0.8);
     // 번개: 수면이 번쩍이는 하늘을 비춘다. 반사 텍스처는 몇 프레임에 한 번만 갱신되고
     // 섬광은 수십 ms라서, 반사에 기대지 않고 프레넬로 직접 더한다 (비스듬히 볼수록 밝다)
     color += uFlashColor * uFlash * (0.06 + 0.3 * fresnel);
@@ -238,7 +238,8 @@ export default function Water({
     u.uLevel.value = n.waterLevel;
     u.uLampPos.value.fromArray(n.lampPos);
     u.uLampColor.value.set(n.lampColor);
-    u.uLampIntensity.value = n.lampOn ? n.lampIntensity : 0;
+    // 실험실 "수면에 비친 등빛" 배율을 곱해 넘긴다 (기본 0.02)
+    u.uLampIntensity.value = n.lampOn ? n.lampIntensity * n.waterLampGlow : 0;
     mesh.current.position.y = n.waterLevel;
 
     if (!target) return;

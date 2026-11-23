@@ -13,7 +13,7 @@
 | `15_vines.py` | 덩굴 3그루 (`vines.py`가 생장 계산). 기둥을 감고 올라 보·처마로 뻗고 덩굴손이 늘어진다. 홈·탐험 카메라의 금지 구역(제목 뒤, 맥북 둘레, 입구 가운데)에는 잎을 두지 않는다 |
 | `20_desk.py` | 책상(얕은 서랍), 의자(종이끈 엮은 좌판, 앉는 쪽으로 오목한 등받이), 스탠드, 펜던트, 머그, 양장 책, 노트와 펜. 참고 맥북과 카메라를 새 책상 높이로 옮긴다 |
 | `25_lounge.py` | 라운지 의자(가죽 방석, 옷감 시뮬레이션으로 걸친 울 담요)와 협탁(찻주전자, 찻잔, 엎어 둔 책). DESK 컬렉션에 더한다 |
-| `30_outdoor.py` | 자연석 디딤돌, 길가 정원등 2개, 벤치, 접힌 우산(갈고리 손잡이), 통나무와 쪼갠 장작 |
+| `30_outdoor.py` | 자연석 디딤돌, 길가 정원등 2개, 벤치, 통나무와 쪼갠 장작 |
 | `60_export.py` | 묶음별 GLB(`art/export/`)와 `src/features/scene/models/layout.json` |
 | `npm run textures:build` | 저장소 루트에서 실행. `art/textures/`의 스캔 텍스처를 KTX2(색 ETC1S 1K, 노멀 UASTC 512)로 바꿔 `public/textures/scene/`에 쓴다 |
 | `npm run models:optimize` | 저장소 루트에서 실행. `art/export/*.glb`를 meshopt로 압축해 `public/models/scene/`에 쓴다 |

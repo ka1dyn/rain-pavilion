@@ -58,6 +58,8 @@ export interface SceneLab {
   homeDistance: number; // 화면 중심까지 수평 거리 (m)
   homeLift: number; // 화면 중심보다 높은 정도 (m)
   homeShift: number; // 시야를 옮겨 맥북을 오른쪽으로 보내는 양 (화면 너비 비율, 0 = 가운데)
+  homePanX: number; // 홈 카메라 좌우 패닝 (m, +면 카메라가 오른쪽으로 가서 장면이 왼쪽으로 간다)
+  homePanY: number; // 홈 카메라 위아래 패닝 (m, +면 카메라가 위로)
   moonAz: number; // 달 방위 (°)
   moonEl: number; // 달 고도 (°)
   starDensity: number;
@@ -119,6 +121,27 @@ export interface SceneLab {
   lampPos: [number, number, number];
   hemiIntensity: number;
   envIntensity: number;
+  moonColor: string; // 달빛(방향광) 색
+  lampDistance: number; // 펜던트 점광원이 닿는 거리 (m, 0이면 끝없음)
+  lampDecay: number; // 펜던트·스탠드 거리 감쇠 지수 (2 = 물리적인 역제곱)
+  deskLampDistance: number; // 책상 스탠드가 닿는 거리 (m). 책상 위만 밝히도록 짧게
+  hemiSky: string; // 하늘빛 위쪽 색
+  hemiGround: string; // 하늘빛 아래쪽(땅) 색
+  bulbGlow: number; // 펜던트 전구 발광 밝기 (등 세기가 LAMP_REF일 때 값, 세기에 비례)
+  deskBulbGlow: number; // 책상 스탠드 전구 발광 밝기 (스탠드 세기가 DESK_LAMP_REF일 때 값, 세기에 비례)
+  lampLightCap: number; // 펜던트 갓·받침이 받는 직접광 상한. 광원 바로 옆이라 진하게 타는 것을 막는다
+  deskLightCap: number; // 책상 스탠드 갓이 받는 직접광 상한. 갓 안쪽이 하얗게 타서 전구 모양이 묻히는 것을 막는다
+  shadeGlow: number; // 리넨 갓에 비쳐 보이는 등빛 (등 세기가 LAMP_REF일 때 값, 세기에 비례)
+  gardenColor: string; // 길가 정원등 발광 색
+  gardenGlow: number; // 길가 정원등 발광 밝기
+  grassLampGlow: number; // 잔디 잎끝에 더하는 등빛 배율 (조명 없는 셰이더라 흉내 낸다)
+  waterLampGlow: number; // 수면에 번지는 등빛 배율
+  lightningEnvFlash: number; // 번개 섬광 1일 때 더하는 환경맵 세기
+  // 덩굴 잎 셰이더 (models/materials.ts). 끄면 같은 색의 기본 Phong 잎으로 그린다
+  leafShader: boolean;
+  leafTrans: number; // 잎 뒤에서 오는 빛이 비쳐 나오는 정도
+  leafGlint: number; // 젖은 잎의 좁은 반짝임 세기
+  leafTint: string; // 잎을 비쳐 나온 빛의 색조
 }
 
 // 인트로 유리창 셰이더 (intro/rain). 매 프레임 uniform으로 읽으므로 바꾸면 바로 보인다.
@@ -163,6 +186,12 @@ export interface LabState {
   scene: SceneLab;
   intro: IntroLab;
 }
+
+// 펜던트 기본 세기. 전구·갓 발광 값은 이 세기일 때의 밝기로 적고, 등 세기에 비례해 바뀐다
+//   (예전에는 기본 세기 4에 맞춘 값이었다. 11-23에 기본 세기를 6으로 올리며 기준도 6으로 옮겼다)
+export const LAMP_REF = 6;
+// 책상 스탠드 기본 세기. 스탠드 전구 발광도 이 세기 기준으로 적는다
+export const DESK_LAMP_REF = 2.5;
 
 // 기본값은 실제 사이트와 같게 둔다. 그래야 패널을 처음 열었을 때가 곧 기준 장면이다.
 export const useLab = create<LabState>(() => ({
@@ -214,10 +243,12 @@ export const useLab = create<LabState>(() => ({
     camAngle: 65.7,
     camHeight: 1.55,
     camDistance: 9.9,
-    homeAngle: 35,
-    homeDistance: 1.7,
-    homeLift: 0.35,
+    homeAngle: -1, // 11-23: 35 -> 3.5 -> -1, 거리 1.7 -> 1.1 -> 0.8, 높이 0.35 -> 0.16 -> 0.05 (사용자 결정)
+    homeDistance: 0.8,
+    homeLift: 0.05,
     homeShift: 0.2,
+    homePanX: 0,
+    homePanY: 0,
     moonAz: -143,
     moonEl: 18.5,
     starDensity: 1,
@@ -270,13 +301,33 @@ export const useLab = create<LabState>(() => ({
     hemiOn: true,
     lightningLight: true,
     moonIntensity: 1.6,
-    lampIntensity: 4,
-    lampColor: "#ffb36b",
+    lampIntensity: LAMP_REF, // 11-23 조명 다듬기: 4 -> 6, 색 #ffb36b -> #ffc285 (덜 붉게. 데크·책상이 주황으로 뜨던 것)
+    lampColor: "#ffc285",
     lampPos: LAYOUT.lamps.pendant, // 펜던트 갓 안 (layout.json)
     deskLampOn: true,
-    deskLampIntensity: 0.35,
-    hemiIntensity: 0.35,
+    deskLampIntensity: DESK_LAMP_REF, // 11-23: 0.35 -> 2.5
+    hemiIntensity: 0.5, // 0.35 -> 0.5: 탄화목 틀이 하늘빛에 윤곽이 보이게
     envIntensity: 0.12,
+    leafShader: true,
+    leafTrans: 0.8,
+    leafGlint: 0.5,
+    leafTint: "#e4ff7a",
+    moonColor: "#9fb4ff",
+    lampDistance: 7,
+    lampDecay: 2,
+    deskLampDistance: 1.6,
+    hemiSky: "#1d2a4d",
+    hemiGround: "#05070a",
+    deskBulbGlow: 3.3, // 펜던트 전구와 따로 정한다. 기본은 예전과 같은 밝기
+    lampLightCap: 8,
+    deskLightCap: 30,
+    bulbGlow: 3.3, // 기준을 세기 4 -> 6으로 옮기며 2.2 × 6/4 (모습은 같다)
+    shadeGlow: 0.5, // 11-23: 세기 6 기준 0.5
+    gardenColor: "#ffb36b",
+    gardenGlow: 1.0, // 11-23: 1.6 -> 1.0 (길 가운데 등이 정자보다 튀었다)
+    grassLampGlow: 0.05,
+    waterLampGlow: 0.02,
+    lightningEnvFlash: 0.9,
   },
   intro: {
     bigCols: 10,

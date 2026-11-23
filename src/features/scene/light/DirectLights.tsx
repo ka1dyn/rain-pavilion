@@ -9,9 +9,6 @@ import { LAYOUT } from "../models/layout";
 // RectAreaLight는 LTC 조회 텍스처가 있어야 PBR 재질에 빛이 닿는다. 한 번만 만든다
 RectAreaLightUniformsLib.init();
 
-// 번개 섬광 1일 때 더하는 환경맵 세기 (기본 환경맵 세기 0.12)
-const FLASH_ENV = 0.9;
-
 // 밤 조명: 달빛(차가운 방향광) + 퍼걸러 아래 따뜻한 등 + 약한 하늘빛. 값은 실험실 "밤 조명" 슬라이더에서 온다.
 // 그림자는 쓰지 않는다. 잔디와 수면은 조명 없는 셰이더라 이 조명을 직접 받지 않고,
 // 등 위치·색·세기만 uniform으로 넘겨 따뜻한 빛을 흉내 낸다 (Grass.tsx, Water.tsx).
@@ -29,17 +26,23 @@ export default function DirectLights() {
   const hemiOn = useLab((s) => s.scene.hemiOn);
   const deskLampOn = useLab((s) => s.scene.deskLampOn);
   const deskLampIntensity = useLab((s) => s.scene.deskLampIntensity);
+  const moonColor = useLab((s) => s.scene.moonColor);
+  const lampDistance = useLab((s) => s.scene.lampDistance);
+  const lampDecay = useLab((s) => s.scene.lampDecay);
+  const deskLampDistance = useLab((s) => s.scene.deskLampDistance);
+  const hemiSky = useLab((s) => s.scene.hemiSky);
+  const hemiGround = useLab((s) => s.scene.hemiGround);
   const moonAz = useLab((s) => s.scene.moonAz);
   const moonEl = useLab((s) => s.scene.moonEl);
   const scene = useThree((s) => s.scene);
 
   // 환경맵 세기는 scene에 직접 쓴다. drei Environment의 prop으로 바꾸면 자식이 다시 렌더링되며
   // 큐브맵과 PMREM을 다시 만들 수 있어서다 (Lights.tsx의 StudioEnvironment 주석 참고).
-  // 번개가 치면 환경맵도 함께 올린다. 위에서 내리꽂는 번개 라이트만으로는 퍼걸러 아래 타일 바닥이나
+  // 번개가 치면 환경맵도 함께 올린다 (섬광 1일 때 더하는 세기 = 실험실 "번개 환경맵 섬광", 기본 0.9). 위에서 내리꽂는 번개 라이트만으로는 퍼걸러 아래 타일 바닥이나
   // 기둥 옆면처럼 위를 향하지 않는 면이 거의 밝아지지 않는데, 환경맵은 모든 방향에서 고르게 비춘다.
   useFrame(({ scene }) => {
-    scene.environmentIntensity =
-      useLab.getState().scene.envIntensity + LIGHTNING.value * FLASH_ENV;
+    const n = useLab.getState().scene;
+    scene.environmentIntensity = n.envIntensity + LIGHTNING.value * n.lightningEnvFlash;
   });
   useEffect(
     () => () => {
@@ -55,7 +58,7 @@ export default function DirectLights() {
       <directionalLight
         visible={moonOn}
         position={[moon.x, moon.y, moon.z]}
-        color="#9fb4ff"
+        color={moonColor}
         intensity={moonIntensity}
       />
       <pointLight
@@ -63,8 +66,8 @@ export default function DirectLights() {
         position={lampPos}
         color={lampColor}
         intensity={lampIntensity}
-        distance={7}
-        decay={2}
+        distance={lampDistance}
+        decay={lampDecay}
       />
       {/* 기존 씬 방식: 퍼걸러 천장에서 아래를 향하는 사각 면광원 */}
       {lampOn && lampType === "rect" && (
@@ -83,12 +86,14 @@ export default function DirectLights() {
         position={LAYOUT.lamps.desk}
         color={lampColor}
         intensity={deskLampIntensity}
-        distance={1.6}
-        decay={2}
+        distance={deskLampDistance}
+        decay={lampDecay}
       />
       <hemisphereLight
         visible={hemiOn}
-        args={["#1d2a4d", "#05070a", hemiIntensity]}
+        color={hemiSky}
+        groundColor={hemiGround}
+        intensity={hemiIntensity}
       />
     </>
   );

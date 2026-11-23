@@ -24,13 +24,14 @@ type Spec = {
   shininess?: number;
   specular?: string;
   double?: boolean;
-  lampGlow?: number; // 등 빛이 비쳐 보이는 정도 (리넨 갓)
+  lampGlow?: boolean; // 등 빛이 비쳐 보이는 갓 (리넨). 세기는 실험실 "갓 발광"
   gain?: number; // 어두운 스캔 텍스처를 밝힌다 (색에 곱하는 선형 배율, 1보다 클 수 있다)
+  leaf?: boolean; // 잎 셰이더: 뒤에서 오는 빛이 비쳐 나오고 젖은 반짝임이 있다 (Phong에 덧붙인다)
 };
 
 const SPECS: Record<string, Spec> = {
   // 정자
-  M_charred: { kind: "lambert", tex: "flamed_black_veneer", color: "#ffffff", gain: 1.3, tile: 1.2, normalScale: 1.4 },
+  M_charred: { kind: "lambert", tex: "flamed_black_veneer", color: "#ffffff", gain: 1.9, tile: 1.2, normalScale: 1.4 },
   M_deck: { kind: "lambert", tex: "teak_veneer", color: "#a49c96", tile: 1.6 },
   M_ceiling: { kind: "lambert", tex: "oak_veneer_05", color: "#fff2dc", tile: 1.0 },
   M_rafter: { kind: "lambert", tex: "white_oak_veneer", color: "#fff2e2", tile: 1.0, rot: true },
@@ -46,7 +47,7 @@ const SPECS: Record<string, Spec> = {
   M_lounge_leather: { kind: "phong", tex: "brown_leather", color: "#ffd6bc", tile: 0.5, shininess: 18, specular: "#1e1e1e" },
   M_leather: { kind: "phong", tex: "brown_leather", color: "#9a7866", tile: 0.3, shininess: 18, specular: "#1a1a1a" },
   M_wool: { kind: "lambert", nor: "hessian_230", color: "#bcae96", tile: 0.25, normalScale: 0.8 },
-  M_linen: { kind: "lambert", tex: "rough_linen", color: "#ffffff", tile: 0.4, lampGlow: 0.35 },
+  M_linen: { kind: "lambert", tex: "rough_linen", color: "#ffffff", tile: 0.4, lampGlow: true },
   M_cloth_cord: { kind: "lambert", color: "#1b1917" },
   M_brass: { kind: "phong", color: "#a27a3e", shininess: 60, specular: "#7a5c2e" },
   M_ceramic: { kind: "phong", color: "#d9d3c7", shininess: 70, specular: "#303030" },
@@ -59,12 +60,11 @@ const SPECS: Record<string, Spec> = {
   M_bamboo: { kind: "lambert", color: "#b8955c" },
   // 실외 (비를 맞는 것은 Phong으로 젖은 윤기)
   M_bench: { kind: "phong", tex: "teak_veneer", color: "#cac2b6", tile: 1.0, shininess: 24, specular: "#1c1c1c" },
-  M_umbrella: { kind: "lambert", nor: "stretch_poplin", color: "#8c1d19", tile: 0.2 },
   M_bark: { kind: "lambert", tex: "pine_bark", color: "#ffffff", tile: 0.6, rot: true },
   M_endgrain: { kind: "lambert", tex: "oak_veneer_05", color: "#f2dab4", tile: 0.3 },
   M_splitwood: { kind: "lambert", tex: "white_oak_veneer", color: "#fff0dc", tile: 0.6, rot: true },
   // 덩굴: 잎은 꼭짓점 색(잎마다 다른 초록 × AO)에 곱한다. 젖은 잎이라 정반사를 조금 준다
-  M_leaf: { kind: "phong", color: "#d0d0d0", shininess: 36, specular: "#3a3a3a", double: true },
+  M_leaf: { kind: "phong", color: "#d0d0d0", shininess: 36, specular: "#3a3a3a", double: true, leaf: true },
   M_vine: { kind: "lambert", tex: "pine_bark", color: "#b4a494", tile: 0.3, rot: true },
 };
 
@@ -114,8 +114,97 @@ function build(name: string, spec: Spec, tex: Map<string, THREE.Texture>, vertex
     spec.kind === "phong"
       ? new THREE.MeshPhongMaterial({ ...common, shininess: spec.shininess ?? 30, specular: new THREE.Color(spec.specular ?? "#111111") })
       : new THREE.MeshLambertMaterial(common);
-  if (spec.lampGlow) m.userData.lampGlow = spec.lampGlow;
+  if (spec.lampGlow) m.userData.lampGlow = true;
+  if (spec.leaf && m instanceof THREE.MeshPhongMaterial) {
+    // 실험실에서 잎 셰이더를 끄면 이 기본 Phong 사본으로 그린다 (모습·전력 비교용)
+    m.userData.plain = m.clone();
+    makeLeaf(m);
+  }
   return m;
+}
+
+// 잎 셰이더. Phong의 직접광 함수(RE_Direct)를 감싸 빛마다 두 가지를 더한다.
+//   투과: 얇은 잎은 뒷면에 닿은 빛이 앞으로 비쳐 나온다. 양면 재질이라 법선이 늘 카메라 쪽을 향하므로
+//     빛이 법선 반대편에 있으면 잎 뒤에서 오는 빛이다. 빛을 마주 볼수록(역광) 더 밝고 노랗게.
+//     정자 안 펜던트가 바깥쪽 잎을 뒤에서, 달이 반대편 잎을 뒤에서 비춘다.
+//   젖은 반짝임: 넓은 Phong 정반사 위에 아주 좁은 정반사를 하나 더 둔다 (빗물 막의 날카로운 하이라이트).
+// 픽셀마다 빛 하나에 내적 몇 번과 pow 하나라 PBR보다 훨씬 싸다. 세기는 실험실 슬라이더가 uniform으로 바꾼다.
+export const LEAF_UNIFORMS = {
+  leafTrans: { value: 0.8 },
+  leafGlint: { value: 0.5 },
+  leafTransTint: { value: new THREE.Color("#e4ff7a") }, // 비쳐 나온 빛의 색조 (엽록소 너머 노란 초록). 실험실 "잎 투과 색"
+};
+
+const LEAF_LIGHT = /* glsl */ `
+uniform float leafTrans;
+uniform float leafGlint;
+uniform vec3 leafTransTint;
+
+void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in BlinnPhongMaterial material, inout ReflectedLight reflectedLight ) {
+  RE_Direct_BlinnPhong( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  float NL = dot( geometryNormal, directLight.direction );
+  // 투과: 뒤에서 오는 빛. 역광(빛을 마주 봄)일 때 앞으로 흩어지는 빛을 더한다
+  float back = saturate( -NL );
+  float facing = saturate( dot( geometryViewDir, -directLight.direction ) );
+  float through = back * ( 0.4 + 0.6 * facing * facing );
+  reflectedLight.directDiffuse += directLight.color * through * leafTrans * BRDF_Lambert( material.diffuseColor * leafTransTint );
+  // 젖은 반짝임: shininess 400의 정규화된 Blinn-Phong ( (n/2 + 1) / PI / 4 = 16 )
+  vec3 H = normalize( directLight.direction + geometryViewDir );
+  float NH = saturate( dot( geometryNormal, H ) );
+  reflectedLight.directSpecular += directLight.color * ( saturate( NL ) * leafGlint * 16.0 * pow( NH, 400.0 ) );
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Leaf
+`;
+
+function makeLeaf(m: THREE.MeshPhongMaterial) {
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, LEAF_UNIFORMS);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <lights_phong_pars_fragment>",
+      `#include <lights_phong_pars_fragment>\n${LEAF_LIGHT}`,
+    );
+  };
+  m.customProgramCacheKey = () => "leaf";
+}
+
+// 갓·받침(광원 바로 옆) 메시. 점광원은 거리 제곱으로 줄어서 몇 cm 옆의 면은 수백 배 밝아지고
+// 갓 안쪽이 하얗게 탄다. 이 메시들만 빛마다 받는 직접광을 상한으로 자른다.
+// 등이 정자·책상을 비추는 세기는 그대로라 "등은 밝게, 갓은 은은하게"가 된다.
+//   pendant: 펜던트 리넨 갓·받침 (실험실 "펜던트 갓 직접광 상한")
+//   desk: 책상 스탠드 갓 (실험실 "스탠드 갓 직접광 상한"). 갓 안쪽이 하얗게 타면 전구 모양이 묻힌다.
+//     바깥면은 스탠드 빛을 받지 않고 펜던트 빛(약 10 이하)만 받아서, 상한을 높게 두면 바깥 모습은 그대로다
+const CAPPED_MESHES = new Map<string, "pendant" | "desk">([
+  ["DESK_pendant", "pendant"],
+  ["DESK_pendant_metal", "pendant"],
+  ["DESK_lamp_shade", "desk"],
+]);
+export const LAMP_CAP = {
+  pendant: { value: 8 },
+  desk: { value: 30 },
+};
+
+const capLight = (fn: string, struct: string) => /* glsl */ `
+uniform float lampLightCap;
+void RE_Direct_Capped( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ${struct} material, inout ReflectedLight reflectedLight ) {
+  IncidentLight l = directLight;
+  float peak = max( l.color.r, max( l.color.g, l.color.b ) );
+  l.color *= min( 1.0, lampLightCap / max( peak, 1e-4 ) );
+  ${fn}( l, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Capped
+`;
+
+function makeCapped(m: THREE.MeshLambertMaterial | THREE.MeshPhongMaterial, group: "pendant" | "desk") {
+  const phong = m instanceof THREE.MeshPhongMaterial;
+  const chunk = phong ? "lights_phong_pars_fragment" : "lights_lambert_pars_fragment";
+  const code = phong ? capLight("RE_Direct_BlinnPhong", "BlinnPhongMaterial") : capLight("RE_Direct_Lambert", "LambertMaterial");
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.lampLightCap = LAMP_CAP[group]; // 프로그램은 같고 uniform만 묶음마다 다르다
+    shader.fragmentShader = shader.fragmentShader.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`);
+  };
+  m.customProgramCacheKey = () => "lampcap";
 }
 
 const cache = new Map<string, THREE.Material>();
@@ -143,8 +232,11 @@ function toStandard(m: THREE.Material) {
   return s;
 }
 
-function applyPbr(pairs: [THREE.Mesh, THREE.Material][], pbr: boolean) {
-  for (const [mesh, m] of pairs) mesh.material = pbr ? toStandard(m) : m;
+function applyVariant(pairs: [THREE.Mesh, THREE.Material][], pbr: boolean, leaf: boolean) {
+  for (const [mesh, m] of pairs) {
+    const plain = m.userData.plain as THREE.Material | undefined;
+    mesh.material = pbr ? toStandard(m) : !leaf && plain ? plain : m;
+  }
 }
 
 /** GLB 장면의 M_* 재질을 바꾼다. 텍스처를 다 읽을 때까지 Suspense로 기다린다. 등 빛을 받는 재질 목록을 돌려준다.
@@ -162,10 +254,13 @@ export function useSceneMaterials(scene: THREE.Object3D) {
       const spec = SPECS[src.name];
       if (!spec) return;
       const vc = !!mesh.geometry.getAttribute("color");
-      const key = `${src.name}|${vc}`;
+      // 재질이 둘 이상인 메시는 three가 DESK_lamp_1, DESK_lamp_2처럼 나눠 만든다 -> 끝 번호를 떼고 본다
+      const capped = CAPPED_MESHES.get(mesh.name) ?? CAPPED_MESHES.get(mesh.name.replace(/_\d+$/, ""));
+      const key = `${src.name}|${vc}|${capped ?? ""}`;
       let m = cache.get(key);
       if (!m) {
         m = build(src.name, spec, tex, vc);
+        if (capped) makeCapped(m as THREE.MeshLambertMaterial | THREE.MeshPhongMaterial, capped);
         cache.set(key, m);
       }
       mesh.material = m;
@@ -176,6 +271,21 @@ export function useSceneMaterials(scene: THREE.Object3D) {
     return { lampDriven, pairs };
   }, [scene, tex]);
   const pbr = useLab((s) => s.pbrModels);
-  useEffect(() => applyPbr(result.pairs, pbr), [pbr, result]);
+  const leaf = useLab((s) => s.scene.leafShader);
+  useEffect(() => applyVariant(result.pairs, pbr, leaf), [pbr, leaf, result]);
+  const leafTrans = useLab((s) => s.scene.leafTrans);
+  const leafGlint = useLab((s) => s.scene.leafGlint);
+  const leafTint = useLab((s) => s.scene.leafTint);
+  const lampLightCap = useLab((s) => s.scene.lampLightCap);
+  const deskLightCap = useLab((s) => s.scene.deskLightCap);
+  useEffect(() => {
+    LAMP_CAP.pendant.value = lampLightCap;
+    LAMP_CAP.desk.value = deskLightCap;
+  }, [lampLightCap, deskLightCap]);
+  useEffect(() => {
+    LEAF_UNIFORMS.leafTrans.value = leafTrans;
+    LEAF_UNIFORMS.leafGlint.value = leafGlint;
+    LEAF_UNIFORMS.leafTransTint.value.set(leafTint);
+  }, [leafTrans, leafGlint, leafTint]);
   return result.lampDriven;
 }

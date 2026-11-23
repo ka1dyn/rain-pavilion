@@ -1,4 +1,5 @@
-"""실외 소품: 자연석 디딤돌 길, 길가 정원등 2개, 벤치, 기대 놓은 우산, 장작 더미.
+"""실외 소품: 자연석 디딤돌 길, 길가 정원등 2개, 벤치, 장작 더미.
+(기둥에 기대 둔 우산은 기둥·덩굴에 가려 어느 화면에서도 안 보여서 뺐다, 11-23)
 
 정자 로컬 three 좌표로 적고 PAV_root에 붙인다. 땅에 닿는 것은 지형 높이(lib.Terrain)에 맞춘다.
 시선이 정자에 모이도록 실외 소품은 다듬기만 하고, 정자 뒤 정원등은 뺐다 (params.GARDEN_LIGHTS).
@@ -111,77 +112,6 @@ for z in legs_z:
         x = sx * (b["depth"] / 2 - 0.04)
         frame.box3(x - 0.02, x + 0.02, y_ground - 0.06, H - 0.068, z - 0.006, z + 0.006, "M_steel_black", long="y")
 lib.add_bevel(frame.finish(), width=0.0015, segments=2)
-
-# ---------------------------------------------------------------- 우산 (앞 오른쪽 기둥 안쪽 면에 기대 둔다, 데크 위)
-ux, uz = P.UMBRELLA["pos"]
-root = lib.empty("OUT_umbrella_root", col, V3(ux, P.DECK_TOP, uz), 0.0, parent=pav)
-umb = geo.Part("OUT_umbrella", col, root, seed=250)
-metal = geo.Part("OUT_umbrella_metal", col, root, seed=251)
-wood = geo.Part("OUT_umbrella_handle", col, root, seed=252)
-tip = V3(0, 0, 0)
-lean_top = V3(P.POST_X - P.POST / 2 - 0.035 - ux, 0.86, P.POST_Z - 0.02 - uz)
-axis = (lean_top - tip).normalized()
-nn = axis.cross(UP).normalized()
-bb = nn.cross(axis).normalized()
-metal.cone(tip, axis, 0.0035, 0.0055, 0.075, "M_steel_black", segments=12, smooth=True)  # 쇠 끝
-# 접힌 천: 8폭이 접힌 별 모양 단면이 축을 따라 굵어졌다 가늘어지고 조금 비틀린다
-t0, t1 = 0.075, 0.71
-rings = []
-nseg = 22
-rng = random.Random(9)
-for i in range(nseg + 1):
-    f = i / nseg
-    L = t0 + (t1 - t0) * f
-    r_out = 0.010 + 0.034 * math.sin(math.pi * min(1.0, f * 1.15)) ** 0.8 + 0.006 * f
-    if f > 0.87:
-        r_out *= 1 - (f - 0.87) * 3.5
-    twist = 0.55 * f
-    ring = []
-    for k in range(16):
-        a = k / 16 * math.tau + twist
-        rr = r_out if k % 2 == 0 else r_out * (0.48 + 0.08 * noise.noise(Vector((k, f * 6, 3.3))))
-        ring.append(tip + axis * L + (nn * math.cos(a) + bb * math.sin(a)) * max(0.004, rr))
-    rings.append(ring)
-verts = [v for r in rings for v in r]
-faces = []
-for i in range(nseg):
-    for k in range(16):
-        k1 = (k + 1) % 16
-        faces.append((i * 16 + k, i * 16 + k1, (i + 1) * 16 + k1, (i + 1) * 16 + k))
-faces.append(tuple(range(15, -1, -1)))
-faces.append(tuple(nseg * 16 + k for k in range(16)))
-_, made = umb.faces(verts, faces, "M_umbrella", grain=axis, smooth=True)
-import bmesh  # noqa: E402
-
-bmesh.ops.recalc_face_normals(umb.bm, faces=made)
-# 묶는 띠와 단추
-fs = 0.60
-Ls = t0 + (t1 - t0) * fs
-r_band = 0.010 + 0.034 * math.sin(math.pi * min(1.0, fs * 1.15)) ** 0.8 + 0.006 * fs + 0.002
-umb.lathe([(r_band, -0.011), (r_band + 0.0015, -0.009), (r_band + 0.0015, 0.009), (r_band, 0.011)],
-          "M_umbrella", base=tip + axis * Ls, axis=axis, segments=32)
-metal.lathe([(0.0, 0.0), (0.0062, 0.0), (0.0058, 0.0018), (0.0, 0.0024)], "M_steel_black",
-            base=tip + axis * Ls + nn * (r_band + 0.0012), axis=nn, segments=16)
-# 살 끝 8개 (천 아래 끝)
-for k in range(8):
-    a = k / 8 * math.tau
-    p0 = tip + axis * (t0 + 0.004) + (nn * math.cos(a) + bb * math.sin(a)) * 0.010
-    metal.cone(p0, -axis, 0.0016, 0.0009, 0.008, "M_steel_black", segments=6)
-# 대와 위 꼭지, 갈고리(J) 나무 손잡이
-metal.cone(tip + axis * (t1 - 0.01), axis, 0.0055, 0.0055, 0.10, "M_steel_black", segments=12, smooth=True)
-metal.cone(tip + axis * (t1 - 0.02), axis, 0.012, 0.007, 0.03, "M_steel_black", segments=16, smooth=True)
-h0 = tip + axis * (t1 + 0.085)
-hook = [h0, h0 + axis * 0.06]
-R = 0.042
-c0 = h0 + axis * 0.06 + nn * R
-for k in range(1, 13):
-    a = math.pi * k / 12
-    hook.append(c0 - nn * (R * math.cos(a)) + axis * (R * math.sin(a)))
-hook.append(hook[-1] - axis * 0.02)
-wood.tube(hook, [0.0125] * (len(hook) - 1) + [0.0115], "M_oak", sides=14, caps=True)
-umb.finish()
-lib.add_bevel(metal.finish(), width=0.0004, segments=1)
-wood.finish()
 
 # ---------------------------------------------------------------- 장작 더미 (뒤 왼쪽 처마 밑): 통나무와 쪼갠 장작
 f = P.FIREWOOD
