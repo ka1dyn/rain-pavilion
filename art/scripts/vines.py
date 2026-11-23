@@ -401,49 +401,62 @@ def _outline(variant, m):
     return out
 
 
+# 윤곽 점 각도 (잎끝에서 잰 라디안, 0 = 잎끝, π = 잎자루가 붙는 오목한 곳). 갈래 끝과 사이 골에만 점을 둔다.
+# 먼 거리에서 잎 하나가 몇 픽셀이라 부채꼴 삼각형 10~14개로 충분하다 (예전 48~66개)
+_TIPS = (
+    (0.0, 0.45, 0.92, 1.42, 1.95, 2.55),  # 5갈래
+    (0.0, 0.52, 1.05, 1.90, 2.70),  # 3갈래
+    (0.0, 0.60, 1.40, 2.20, 2.80),  # 하트형
+)
+
+
 def leaf_template(variant):
-    """(꼭짓점 Nx3, 삼각형 Fx3, UV Nx2). 원점 = 잎자루가 붙는 곳"""
-    m = (22, 18, 16)[variant]
+    """(꼭짓점 Nx3, 삼각형 Fx3, UV Nx2). 원점 = 잎자루가 붙는 곳. 가운데 한 점에서 펼친 부채꼴"""
     cy = 0.42
-    ol = _outline(variant, m)
+    angs = sorted({a for t in _TIPS[variant] for a in (t, -t) if t > 0} | {0.0} | {-math.pi})
+    ol = {th: r for th, r in _outline_at(variant, angs)}
     verts = [(0.0, cy, 0.0)]
     uvs = [(0.5, cy)]
-    for frac in (0.5, 1.0):
-        for th, r in ol:
-            x = -math.sin(th) * r * frac
-            y = cy + math.cos(th) * r * frac
-            verts.append((x, y, 0.0))
-            uvs.append((x + 0.5, y))
-    faces = []
-    for k in range(m):
-        k1 = (k + 1) % m
-        faces.append((0, 1 + k, 1 + k1))
-        a, b = 1 + k, 1 + k1
-        c, d = 1 + m + k1, 1 + m + k
-        faces.append((a, d, c))
-        faces.append((a, c, b))
+    for th in angs:
+        r = ol[th]
+        x = -math.sin(th) * r
+        y = cy + math.cos(th) * r
+        verts.append((x, y, 0.0))
+        uvs.append((x + 0.5, y))
+    m = len(angs)
+    faces = [(0, 1 + k, 1 + (k + 1) % m) for k in range(m)]
     v = np.array(verts, dtype=np.float64)
-    # 모양: 가운데 잎맥을 따라 V자로 접히고, 끝과 밑이 뒤로 휘고, 가장자리가 물결친다
+    # 모양: 가운데 잎맥을 따라 V자로 접히고, 끝과 밑이 뒤로 휜다
     x, y = v[:, 0], v[:, 1]
-    rr = np.hypot(x, y - cy)
-    th = np.arctan2(-x, y - cy)
-    z = 0.20 * np.abs(x) * (1 - 0.25 * y) - 0.22 * (y - 0.45) ** 2 + 0.018 * np.sin(7 * th) * (rr / (rr.max() + 1e-9))
-    v[:, 2] = z
+    v[:, 2] = 0.20 * np.abs(x) * (1 - 0.25 * y) - 0.22 * (y - 0.45) ** 2
     # 잎자루가 붙는 곳(밑의 오목한 곳)이 원점이 되게 옮긴다
-    base_y = cy - 0.34
-    v[:, 1] -= base_y
-    uv = np.array(uvs, dtype=np.float64)
-    return v, np.array(faces, dtype=np.int64), uv
+    v[:, 1] -= cy - 0.34
+    return v, np.array(faces, dtype=np.int64), np.array(uvs, dtype=np.float64)
+
+
+def _outline_at(variant, angs):
+    """_outline()과 같은 반지름 식을 정해진 각도에서 계산한다"""
+    full = _outline(variant, 720)
+    out = []
+    for th in angs:
+        best = min(full, key=lambda tr: abs(math.remainder(tr[0] - th, math.tau)))
+        out.append((th, best[1]))
+    return out
 
 
 # ---------------------------------------------------------------- 메시 만들기
 def build_stems(vines, part, mat="M_vine"):
+    """줄기 관. 가는 줄기일수록 면 수를 줄이고 경로 점을 건너뛴다 (2cm 간격 -> 4~6cm).
+    잎자루는 잎 메시(build_leaves)에 납작한 띠로 들어간다"""
     for vine in vines:
         for st in vine.stems:
-            sides = 7 if st["radii"][0] > 0.006 else (5 if st["radii"][0] > 0.003 else 4)
-            part.tube(st["pts"], st["radii"], mat, sides=sides, caps=False, smooth=True)
-        for p0, p1, r in vine.petioles:
-            part.tube([p0, p1], [r, r * 0.8], mat, sides=3, caps=False, smooth=True)
+            r0 = st["radii"][0]
+            sides, stride = (6, 1) if r0 > 0.006 else ((4, 2) if r0 > 0.003 else (3, 3))
+            idx = list(range(0, len(st["pts"]), stride))
+            if idx[-1] != len(st["pts"]) - 1:
+                idx.append(len(st["pts"]) - 1)
+            part.tube([st["pts"][i] for i in idx], [st["radii"][i] for i in idx], mat, sides=sides, caps=False,
+                      smooth=True)
 
 
 def build_leaves(vine, name, col, parent, mat):
@@ -470,8 +483,20 @@ def build_leaves(vine, name, col, parent, mat):
         all_v.append(pts)
         all_f.append(tf + off)
         all_uv.append(tuv)
-        all_data.append(np.tile([age, rng.random(), li / max(1, nleaf - 1), 1.0], (len(tv), 1)))
+        data = [age, rng.random(), li / max(1, nleaf - 1), 1.0]
+        all_data.append(np.tile(data, (len(tv), 1)))
         off += len(tv)
+        # 잎자루: 줄기에서 잎 밑까지 납작한 띠 (삼각형 2개, 양면 잎 재질)
+        p0, p1, r = vine.petioles[li]
+        a0, a1 = np.array(p0), np.array(p1)
+        side = np.cross(a1 - a0, zl)
+        side /= np.linalg.norm(side) + 1e-12
+        w0, w1 = side * max(0.0012, r * 1.4), side * max(0.0009, r * 1.0)
+        all_v.append(np.array([a0 - w0, a0 + w0, a1 + w1, a1 - w1]))
+        all_f.append(np.array([[off, off + 1, off + 2], [off, off + 2, off + 3]], dtype=np.int64))
+        all_uv.append(np.array([[0.49, 0.0], [0.51, 0.0], [0.51, 0.02], [0.49, 0.02]]))
+        all_data.append(np.tile(data, (4, 1)))
+        off += 4
     if not all_v:
         return None
     V = np.concatenate(all_v)
