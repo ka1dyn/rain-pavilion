@@ -9,6 +9,7 @@ import os
 import bpy
 
 import lib
+import params as P
 from lib import V3
 
 scene = bpy.context.scene
@@ -25,7 +26,7 @@ scene.unit_settings.scale_length = 1.0
 REF = lib.collection("REF")
 CAMS = lib.collection("CAMS")
 LIGHTS = lib.collection("LIGHTS")
-for name in ("PAVILION", "DESK", "OUTDOOR"):
+for name in ("PAVILION", "VINES", "DESK", "OUTDOOR"):
     lib.collection(name)
 
 # ---------------------------------------------------------------- 참고 지형
@@ -44,7 +45,8 @@ bsdf.inputs["Roughness"].default_value = 0.8
 me.materials.append(mat)
 
 # ---------------------------------------------------------------- 참고 맥북 (Mac.tsx + Test.tsx와 같은 변환)
-mac_root = lib.empty("REF_mac", REF, V3(*lib.MAC_POS), lib.MAC_ROT)
+# 높이는 처음부터 새 책상 윗면 (params.MAC_Y). 덩굴 금지 구역이 홈 카메라를 쓰므로 카메라도 같이 맞춘다
+mac_root = lib.empty("REF_mac", REF, V3(lib.MAC_POS[0], P.MAC_Y, lib.MAC_POS[2]), lib.MAC_ROT)
 mac_scale = lib.empty("REF_mac_scale", REF, parent=mac_root)
 mac_scale.scale = (0.15, 0.15, 0.15)
 mac_prim = lib.empty("REF_mac_prim", REF, V3(0, 0.1, 0), math.radians(-90), parent=mac_scale)
@@ -60,7 +62,7 @@ if not mac_prim.children:
             o.parent = mac_prim
 
 # ---------------------------------------------------------------- 카메라 (앱에서 읽은 값, 세로 FOV 50°)
-lib.place_cameras(CAMS)
+lib.place_cameras(CAMS, P.MAC_Y)
 scene.camera = bpy.data.objects["CAM_home"]
 
 # 앱 캔버스 비율 (1710 x 981)

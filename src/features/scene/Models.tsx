@@ -6,7 +6,7 @@ import { useLab } from "@/features/lab/store";
 import Landscape from "./Landscape";
 import ReflectLayer from "./components/ReflectLayer";
 import Lightning from "./effects/Lightning";
-import { DeskSet, Outdoor, Pavilion } from "./models/SceneModels";
+import { DeskSet, Outdoor, Pavilion, Vines } from "./models/SceneModels";
 
 export default function Models() {
   const m = useLab((state) => state.models);
@@ -29,8 +29,9 @@ export default function Models() {
         </ReflectLayer>
       )}
 
-      {/* Blender에서 만든 정자·책상 세트·실외 소품 (art/scripts, models/SceneModels.tsx) */}
+      {/* Blender에서 만든 정자·덩굴·실내 가구·실외 소품 (art/scripts, models/SceneModels.tsx) */}
       {m.pavilion && <Pavilion />}
+      {m.vines && <Vines />}
       {m.desk && <DeskSet />}
       {m.outdoor && <Outdoor />}
 

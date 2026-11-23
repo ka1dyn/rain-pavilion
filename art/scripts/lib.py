@@ -70,6 +70,14 @@ def clear_collection(col):
     for child in list(col.children):
         clear_collection(child)
         bpy.data.collections.remove(child)
+    purge_orphan_meshes()
+
+
+def purge_orphan_meshes():
+    """어디에도 쓰이지 않는 메시를 지운다 (다시 실행할 때 이름 뒤에 .001이 붙지 않게)"""
+    for me in list(bpy.data.meshes):
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
 
 
 def new_object(name, mesh, col, parent=None):

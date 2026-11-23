@@ -49,7 +49,8 @@ export default function LabPanel() {
     }),
     모델: folder({
       "정자 (+물튀김)": true,
-      "책상 세트": true,
+      덩굴: true,
+      "실내 가구 (책상·라운지)": true,
       "실외 소품": true,
       "맥북 + 화면": true,
       "구름 (반투명)": false,
@@ -299,8 +300,9 @@ export default function LabPanel() {
       environment: v["환경맵 켜기"],
       models: {
         pavilion: v["정자 (+물튀김)"],
+        vines: v.덩굴,
         groundBase: v["돌 지형 (128×128 변위)"],
-        desk: v["책상 세트"],
+        desk: v["실내 가구 (책상·라운지)"],
         outdoor: v["실외 소품"],
         mac: v["맥북 + 화면"],
         clouds: v["구름 (반투명)"],

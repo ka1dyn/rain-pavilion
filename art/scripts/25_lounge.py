@@ -22,6 +22,7 @@ from lib import V3
 col = lib.collection("DESK")
 for o in [o for o in col.objects if o.name.startswith(("LOUNGE_", "TABLE_"))]:
     bpy.data.objects.remove(o, do_unlink=True)
+lib.purge_orphan_meshes()
 pav = bpy.data.objects["PAV_root"]
 UP = Vector((0, 0, 1))
 X = V3(1, 0, 0)
@@ -176,8 +177,8 @@ def drape_blanket(colliders):
         obj.modifiers.remove(mod)
         old = obj.data
         obj.data = new_me
-        new_me.name = "LOUNGE_blanket"
         bpy.data.meshes.remove(old)
+        new_me.name = "LOUNGE_blanket"
         scene.frame_set(1)
     finally:
         for o, m in added:
