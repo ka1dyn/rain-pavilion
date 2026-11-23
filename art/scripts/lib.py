@@ -88,6 +88,8 @@ def empty(name, col, location=(0, 0, 0), rot_z=0.0, parent=None):
     obj.parent = parent
     obj.location = location
     obj.rotation_euler = (0, 0, rot_z)
+    # matrix_world는 depsgraph가 갱신해야 바뀐다. 같은 실행 안에서 바로 쓰는 스크립트(덩굴 금지 구역 등)를 위해 갱신한다
+    bpy.context.view_layer.update()
     return obj
 
 

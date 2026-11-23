@@ -451,6 +451,101 @@ class Part:
         self.regrain(made, None, offset or (rng.uniform(0, 7), rng.uniform(0, 7)))
         return list(verts.values()), made
 
+    # ------------------------------------------------------------ 방석
+    def pillow(self, matrix, size, mat, res=0.012, round_r=0.03, bulge=(0.006, 0.006, 0.014), dents=(),
+               buttons=(), seed=0, wrinkle=0.0012, piping=None, offset=None):
+        """둥근 방석. matrix: Blender 변환 (방석 가운데, 로컬 z가 두께 방향), size: 로컬 (x, y, z) 길이.
+        bulge: 축마다 면 가운데가 부푼 정도. dents: 윗면(+z) 눌린 자국 [(u, v, 깊이, 반경)] (u, v는 -1~1).
+        buttons: 윗면 단추 자리 [(u, v)] (오목하게 들어가고 작은 단추가 붙는다).
+        piping: 위·아래 솔기를 따라 도는 관의 재질 이름 (None이면 없음)."""
+        sx, sy, sz = size
+        nx, ny, nz = (max(2, round(s / res)) for s in size)
+        hs = Vector((sx / 2, sy / 2, sz / 2))
+        rr = Vector(tuple(min(round_r, hs[a] * 0.95) for a in range(3)))
+        inner = hs - rr
+        sd = Vector((seed * 5.1 + 0.2, seed * 3.7 + 0.4, seed * 1.9 + 0.6))
+        verts = {}
+
+        def make(i, j, k):
+            p = Vector((i / nx * sx - hs.x, j / ny * sy - hs.y, k / nz * sz - hs.z))
+            q = Vector(tuple(max(-inner[a], min(inner[a], p[a])) for a in range(3)))
+            d = p - q
+            dn = Vector((d.x / rr.x, d.y / rr.y, d.z / rr.z))
+            if dn.length > 1e-9:
+                dn.normalize()
+                p = q + Vector((dn.x * rr.x, dn.y * rr.y, dn.z * rr.z))
+                nrm = Vector((dn.x / rr.x, dn.y / rr.y, dn.z / rr.z)).normalized()
+            else:
+                nrm = Vector((0, 0, 1))
+            u, v, w = p.x / hs.x, p.y / hs.y, p.z / hs.z
+            disp = (bulge[0] * abs(nrm.x) * (1 - v * v) * (1 - w * w)
+                    + bulge[1] * abs(nrm.y) * (1 - u * u) * (1 - w * w)
+                    + bulge[2] * abs(nrm.z) * (1 - u * u) * (1 - v * v))
+            p += nrm * disp
+            if nrm.z > 0.3:
+                for du, dv, depth, rad in dents:
+                    dd = ((u - du) * hs.x) ** 2 + ((v - dv) * hs.y) ** 2
+                    p.z -= depth * math.exp(-dd / (rad * rad)) * nrm.z
+                for bu, bv in buttons:
+                    dd = ((u - bu) * hs.x) ** 2 + ((v - bv) * hs.y) ** 2
+                    p.z -= 0.010 * math.exp(-dd / (0.028 ** 2)) * nrm.z
+            p += nrm * (wrinkle * noise.noise(p * 38 + sd))
+            return p
+
+        def vv(i, j, k):
+            key = (i, j, k)
+            if key not in verts:
+                verts[key] = self.bm.verts.new(make(i, j, k))
+            return verts[key]
+
+        quads = []
+        for i in range(nx):
+            for j in range(ny):
+                quads.append((vv(i, j, nz), vv(i + 1, j, nz), vv(i + 1, j + 1, nz), vv(i, j + 1, nz)))
+                quads.append((vv(i, j, 0), vv(i, j + 1, 0), vv(i + 1, j + 1, 0), vv(i + 1, j, 0)))
+        for j in range(ny):
+            for k in range(nz):
+                quads.append((vv(nx, j, k), vv(nx, j + 1, k), vv(nx, j + 1, k + 1), vv(nx, j, k + 1)))
+                quads.append((vv(0, j, k), vv(0, j, k + 1), vv(0, j + 1, k + 1), vv(0, j + 1, k)))
+        for i in range(nx):
+            for k in range(nz):
+                quads.append((vv(i, ny, k), vv(i, ny, k + 1), vv(i + 1, ny, k + 1), vv(i + 1, ny, k)))
+                quads.append((vv(i, 0, k), vv(i + 1, 0, k), vv(i + 1, 0, k + 1), vv(i, 0, k + 1)))
+        idx = self.slot(mat)
+        made = []
+        for q in quads:
+            f = self.bm.faces.new(q)
+            f.material_index = idx
+            f.smooth = True
+            made.append(f)
+        bmesh.ops.recalc_face_normals(self.bm, faces=made)
+        self.regrain(made, None, offset)
+        # 솔기 관: 윗면·아랫면 둘레 (모서리 둥근 사각형)
+        pipes = []
+        if piping:
+            for zs in (1, -1):
+                loop = []
+                ins = rr.x * 0.35
+                ax, ay = hs.x - ins, hs.y - ins
+                cr = max(0.004, rr.x - ins)
+                for cx, cy, a0 in ((ax - cr, ay - cr, 0), (-ax + cr, ay - cr, 90), (-ax + cr, -ay + cr, 180),
+                                   (ax - cr, -ay + cr, 270)):
+                    for k in range(7):
+                        a = math.radians(a0 + 90 * k / 6)
+                        loop.append(Vector((cx + cr * math.cos(a), cy + cr * math.sin(a),
+                                            zs * (hs.z - rr.z * 0.35) + zs * bulge[2] * 0.05)))
+                loop.append(loop[0].copy())
+                rings, pf = self.tube(loop, 0.0035, piping, sides=6, caps=False, smooth=True)
+                pipes += [v for r in rings for v in r]
+        btn_verts = []
+        for bu, bv in buttons:
+            c = Vector((bu * hs.x, bv * hs.y, hs.z + bulge[2] * (1 - bu * bu) * (1 - bv * bv) - 0.010))
+            rings, _ = self.lathe([(0.0, 0.0), (0.009, 0.0), (0.0095, 0.002), (0.007, 0.0045), (0.0, 0.005)],
+                                  mat, base=c, axis=(0, 0, 1), segments=16)
+            btn_verts += [v for r in rings for v in r]
+        bmesh.ops.transform(self.bm, matrix=matrix, verts=list(verts.values()) + pipes + btn_verts)
+        return made
+
     # ------------------------------------------------------------ 철물
     def bolt(self, center, normal, mat, d=0.016, washer=True, rot=None):
         """center: 부재 겉면 위 점, normal: 겉면 바깥 방향 (Blender). 와셔 + 육각 머리"""
