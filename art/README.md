@@ -15,12 +15,14 @@
 | `25_lounge.py` | 라운지 의자(가죽 방석, 옷감 시뮬레이션으로 걸친 울 담요)와 협탁(찻주전자, 찻잔, 엎어 둔 책). DESK 컬렉션에 더한다 |
 | `30_outdoor.py` | 자연석 디딤돌, 길가 정원등 2개, 벤치, 접힌 우산(갈고리 손잡이), 통나무와 쪼갠 장작 |
 | `60_export.py` | 묶음별 GLB(`art/export/`)와 `src/features/scene/models/layout.json` |
+| `npm run textures:build` | 저장소 루트에서 실행. `art/textures/`의 스캔 텍스처를 KTX2(색 ETC1S 1K, 노멀 UASTC 512)로 바꿔 `public/textures/scene/`에 쓴다 |
 | `npm run models:optimize` | 저장소 루트에서 실행. `art/export/*.glb`를 meshopt로 압축해 `public/models/scene/`에 쓴다 |
 | `90_review.py` | 확인용 렌더 (중립 조명 + 점토 재질 또는 자리 표시 색). 끝나면 장면 설정을 되돌린다. `OUT`, `SHOTS`, `MODE`를 globals로 준다 |
 
 - 00부터 60까지 이 순서로 한 번에 실행하면 처음부터 다시 만들어진다. 덩굴 금지 구역은 홈 카메라를 쓰므로 00이 카메라를 새 맥북 높이에 둔다.
 - 맞닿는 부재는 폭을 조금씩 다르게 둔다(평보 < 처마 보, ㅅ자보 < 평보). 같은 평면에서 겹치는 면은 화면에서 깜빡인다.
 - `geo.py`의 자리 표시 재질은 뒷면을 그리지 않는다(glTF `doubleSided: false`). 양면은 잎(`M_leaf`)뿐이다.
+- 재질은 Blender가 아니라 앱(`src/features/scene/models/materials.ts`)이 GLB 재질 이름(M_*)을 보고 만든다. Blender는 UV(미터 단위)와 꼭짓점 AO만 넘긴다.
 - 치수와 자리는 모두 `params.py`에 있다. 좌표는 three.js 기준(Y가 위)으로 적고 `lib.V3()`로 Blender(Z가 위)로 바꾼다.
 - 정자는 맥북 화면이 정면을 보도록 20° 돌아 있다. 맥북은 예전 자리(x, z, 회전)를 그대로 두고 높이만 새 책상에 맞췄다.
 - 지형 높이는 `lib.Terrain`이 앱의 `terrain.ts`와 같은 식으로 계산한다. 실외 소품을 땅에 앉히는 데 쓴다.
