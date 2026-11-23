@@ -14,7 +14,7 @@ import bpy
 import lib
 import params as P
 
-GROUPS = {"PAVILION": "pavilion", "DESK": "desk", "OUTDOOR": "outdoor"}
+GROUPS = {"PAVILION": "pavilion", "VINES": "vines", "DESK": "desk", "OUTDOOR": "outdoor"}
 OUT_DIR = globals().get("OUT_DIR", os.path.join(lib.ART, "export"))
 LAYOUT_PATH = os.path.join(lib.REPO, "src/features/scene/models/layout.json")
 
@@ -69,6 +69,9 @@ def layout():
         clear.append({"type": "circle", "center": w(x, z), "r": round(max(sw, sd) / 2 + 0.03, 3)})
     for (x, z) in P.GARDEN_LIGHTS:
         clear.append({"type": "circle", "center": w(x, z), "r": 0.13})
+    # 덩굴 뿌리의 땅 덮는 무리
+    for (x, z, r) in P.VINE_PATCHES:
+        clear.append({"type": "circle", "center": w(x, z), "r": round(r + 0.05, 3)})
     b = P.BENCH
     clear.append({"type": "rect", "center": w(*b["pos"]), "rotY": rot, "hx": b["depth"] / 2 + 0.06,
                   "hz": b["len"] / 2 + 0.06})

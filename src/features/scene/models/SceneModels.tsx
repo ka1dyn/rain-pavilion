@@ -7,14 +7,16 @@ import { Splashes } from "../rain/Splashes";
 import { useSceneGLTF } from "./useSceneGLTF";
 
 // Blender에서 만든 장면(art/scripts). GLB 노드는 월드 좌표로 나오므로 원점에 그대로 둔다.
-//   pavilion: 데크, 기둥·보, 서까래, 천장, 징크 지붕(PAV_roof), 계단
-//   desk: 책상, 의자, 스탠드, 펜던트, 머그, 책, 노트
+//   pavilion: 데크, 기둥·보·트러스, 서까래, 천장, 징크 지붕(PAV_roof), 계단 돌, 철물
+//   vines: 덩굴 줄기와 잎 (잎은 양면 재질)
+//   desk: 책상, 의자, 스탠드, 펜던트, 머그, 책, 노트, 라운지 의자와 협탁
 //   outdoor: 디딤돌, 정원등, 벤치, 우산, 장작
 // 발광 재질(이름이 E_로 시작)은 조명 계산이 없는 MeshBasicMaterial로 바꾸고,
 // 펜던트·스탠드(E_lamp)는 실험실 등 색·세기를 따라간다. 정원등(E_light)은 고정된 따뜻한 빛이다.
 
 const URL = {
   pavilion: "/models/scene/pavilion.glb",
+  vines: "/models/scene/vines.glb",
   desk: "/models/scene/desk.glb",
   outdoor: "/models/scene/outdoor.glb",
 };
@@ -78,6 +80,12 @@ export function Pavilion() {
       )}
     </>
   );
+}
+
+// 덩굴은 잎이 많아 반사 레이어에 올리지 않는다 (물웅덩이에는 정자 틀만 비친다)
+export function Vines() {
+  const { scene } = useSceneGLTF(URL.vines);
+  return <primitive object={scene} />;
 }
 
 // 책상 세트는 정자 안이라 물웅덩이에 비치지 않는다. 반사 레이어에 올리지 않는다

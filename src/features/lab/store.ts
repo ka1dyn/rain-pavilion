@@ -11,6 +11,7 @@ export const IS_MSAA =
 
 export type ModelKey =
   | "pavilion"
+  | "vines"
   | "groundBase"
   | "desk"
   | "outdoor"
@@ -172,6 +173,7 @@ export const useLab = create<LabState>(() => ({
   environment: false, // 환경맵(Lightformer). 켜면 약 +106mW (20 조명과 재질 전력 측정)
   models: {
     pavilion: true,
+    vines: true,
     groundBase: true,
     desk: true,
     outdoor: true,
