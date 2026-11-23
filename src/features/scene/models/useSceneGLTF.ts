@@ -11,7 +11,7 @@ import { warmupTextures } from "../utils/warmupTextures";
 // - Draco는 쓰지 않는다. drei 기본값은 gstatic CDN에서 해독기를 받는다.
 
 let ktx2: KTX2Loader | null = null;
-function ktx2Loader(gl: THREE.WebGLRenderer) {
+export function ktx2Loader(gl: THREE.WebGLRenderer) {
   if (!ktx2) ktx2 = new KTX2Loader().setTranscoderPath("/basis/").detectSupport(gl);
   return ktx2;
 }
