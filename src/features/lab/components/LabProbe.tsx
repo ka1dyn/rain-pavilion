@@ -159,9 +159,20 @@ export default function LabProbe({ gpuTimer = true }: { gpuTimer?: boolean }) {
     });
 
     // ---- 전력 브리지 (터미널의 powermetrics 값을 SSE로 받음) ----
+    // 브리지는 선택이다. 꺼져 있으면 EventSource가 몇 초마다 다시 붙으려 해서 콘솔·네트워크 탭에
+    // ERR_CONNECTION_REFUSED가 계속 쌓인다. 끊기면(처음부터 없거나 도중에 꺼지면) 닫고 더 시도하지 않는다.
+    // 브리지를 켠 뒤에는 새로고침하면 다시 붙는다.
     let power: Power | null = null;
     let mem: Mem | null = null;
+    let bridge: "connecting" | "on" | "off" = "connecting";
     const es = new EventSource(POWER_URL);
+    es.onopen = () => {
+      bridge = "on";
+    };
+    es.onerror = () => {
+      es.close();
+      bridge = "off";
+    };
     es.onmessage = (e) => {
       try {
         const d = JSON.parse(e.data);
@@ -274,7 +285,13 @@ export default function LabProbe({ gpuTimer = true }: { gpuTimer?: boolean }) {
             : /serious|heavy/i.test(t)
               ? "#ff9f5a"
               : "#ff6b6b";
-      const noBridge = dim("브리지 연결 안 됨");
+      const noBridge = dim(
+        bridge === "off"
+          ? "브리지 꺼짐 (켠 뒤 새로고침)"
+          : bridge === "connecting"
+            ? "브리지 연결 중"
+            : "브리지 연결 안 됨",
+      );
       const cpuMed = median(cpus);
 
       hud.innerHTML = [
