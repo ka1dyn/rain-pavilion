@@ -1,7 +1,7 @@
 """라운지 의자와 협탁 (핵심 실내 소품): 왼쪽 뒤 모서리, 살창 앞.
 
 - 의자: 참나무 틀(가는 다리, 넓고 둥근 팔걸이, 뒤로 누운 등받이 틀), 가죽 방석 2개(파이핑, 부푼 면, 앉은 자국, 단추).
-  왼쪽(+x) 팔걸이에 울 담요를 걸친다. 담요는 Blender 옷감 시뮬레이션으로 늘어뜨린 뒤 메시로 굳힌다.
+  왼쪽(+x) 팔걸이에 울 담요를 걸친다. 걸친 단면에 주름을 넣어 바로 만들고, 방석 위 부분은 방석 면에 붙인다.
 - 협탁: 참나무 원탁, 다리 셋과 둥근 가로대. 위에 찻주전자(대나무 손잡이), 찻잔, 펼쳐서 엎어 둔 책.
 좌표: LOUNGE_root(의자 아래 바닥 가운데, 앉는 사람이 +z를 본다) 기준 three 좌표. DESK 컬렉션에 넣는다.
 20_desk.py 다음에 실행한다 (DESK 컬렉션을 비우지 않는다).
@@ -13,6 +13,7 @@ import bmesh
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 import geo
 import lib
@@ -122,9 +123,115 @@ cush_obj = cush.finish()
 
 
 # ---------------------------------------------------------------- 울 담요 (옷감 시뮬레이션)
-def drape_blanket(colliders):
-    L_, W_ = 1.10, 0.48  # 걸치는 길이(팔걸이를 가로질러), 접은 폭(팔걸이 방향)
-    nx, ny = 56, 26
+def drape_blanket(cushion):
+    """울 담요를 왼쪽(+x, 앉는 사람 기준) 팔걸이에 걸친다. 걸친 모양을 바로 만든다 (옷감 시뮬레이션을 쓰지 않는다).
+
+    단면: 안쪽 끝은 방석 위에 눕고, 방석에서 팔걸이 안쪽 모서리까지 곧게 올라가 팔걸이 위를 덮고, 바깥쪽은 수직으로
+    늘어진다. 모서리는 두꺼운 울답게 둥글게 꺾는다. 방석 위에 누운 부분은 방석 면(돔, 앉은 자국)에 레이캐스트로 붙인다.
+    주름: 팔걸이 위는 눌려서 없고, 바깥으로 늘어진 쪽은 아래로 갈수록 깊어지고(천이 퍼진다), 안쪽으로 내려오는 면은 얕게,
+    방석 위는 위로만 부푸는 부드러운 둔덕. 파장이 다른 사인 셋을 길이 방향으로 조금씩 비틀어 나란한 골판지 모양을 피한다.
+
+    옷감 시뮬레이션은 두 번 실패했다 (11-23): 평평하게 펼쳐 떨어뜨리면 바깥쪽이 진자처럼 흔들려 팔걸이 아래로 휘감겨
+    안쪽으로 들어갔고, 걸친 모양에서 시작해도 방석 근처(1cm 남짓)에서 충돌 반발이 천을 옆으로 계속 밀어 방석 위 부분이
+    팔걸이 쪽으로 기어가 구겨졌다 (중력·마찰을 꺼도 같다. 충돌체가 없으면 멈춘다).
+    """
+    L_, W_ = 0.95, 0.48  # 담요 길이(팔걸이를 가로질러), 접은 폭(팔걸이 방향)
+    nx, ny = 64, 30
+    c = 0.006  # 천 가운데 면과 닿는 면 사이 (Solidify 두께 7mm의 반 + 여유)
+    x_in, x_out = XS - 0.036 - c, XS + 0.036 + c  # 팔걸이 안쪽·바깥 면 (팔걸이 반폭 0.036)
+    z_top = ARM_Y1 + c
+    # 굽은 반지름: 팔걸이 모서리는 베벨(4mm)과 같은 중심으로 돌아 어디서나 c만큼 떨어진다. 방석에 닿는 곳은 느슨하게
+    R_ARM, R_SEAT = c + 0.004, 0.045
+    D_OUT = 0.40  # 바깥으로 늘어지는 길이 (팔걸이 모서리 아래부터. 바닥에서 약 13cm 위에서 끝난다)
+    top_half = x_out - R_ARM - XS  # 팔걸이 위 가운데에서 모서리 굽음까지
+    arc_arm = R_ARM * math.pi / 2
+    edge = top_half + arc_arm  # 팔걸이 위(굽음 포함)의 반 길이
+    s_c = L_ - (edge + D_OUT)  # 안쪽 끝에서 팔걸이 위 가운데까지의 길이
+    FOLDS = ((0.17, 1.0, 0.4, 2.5), (0.105, 0.5, 2.1, -4.0), (0.26, 0.7, 4.0, 1.5))  # (파장, 세기, 위상, 비틀림 rad/m)
+    f_norm = sum(a for _, a, _, _ in FOLDS)
+    dg = bpy.context.evaluated_depsgraph_get()
+    cush_bvh = BVHTree.FromObject(cushion.evaluated_get(dg), dg)  # 방석은 담요와 같은 부모, 같은 자리
+
+    def smooth(e0, e1, x):
+        t = min(1.0, max(0.0, (x - e0) / (e1 - e0)))
+        return t * t * (3 - 2 * t)
+
+    def seat_top(zt):
+        """방석 윗면 높이 어림 (앞이 높다. 재 보면 뒤 0.35, 가운데 0.366, 앞 0.385) + 띄움. 단면을 잡는 데만 쓴다"""
+        return 0.366 + 0.085 * zt + c
+
+    def walk(segs, d):
+        """segs: 이어진 선분·호. d만큼 간 자리 (x, z). 마지막 조각은 끝없이 늘인다"""
+        for i, sg in enumerate(segs):
+            last = i == len(segs) - 1
+            if sg[0] == "line":
+                _, p, dv, ln = sg
+                if d <= ln or last:
+                    return (p[0] + dv[0] * d, p[1] + dv[1] * d)
+                d -= ln
+            else:
+                _, ctr, r, a0, a1 = sg
+                ln = r * abs(a1 - a0)
+                if d <= ln or last:
+                    a = a0 + (a1 - a0) * d / ln
+                    return (ctr[0] + r * math.cos(a), ctr[1] + r * math.sin(a))
+                d -= ln
+        raise AssertionError
+
+    out_segs = [
+        ("line", (XS, z_top), (1, 0), top_half),
+        ("arc", (x_out - R_ARM, z_top - R_ARM), R_ARM, math.pi / 2, 0.0),
+        ("line", (x_out, z_top - R_ARM), (0, -1), 1.0),
+    ]
+
+    def in_segs(zs):
+        drop = (z_top - R_ARM) - (zs + R_SEAT)
+        return [
+            ("line", (XS, z_top), (-1, 0), XS - (x_in + R_ARM)),
+            ("arc", (x_in + R_ARM, z_top - R_ARM), R_ARM, math.pi / 2, math.pi),
+            ("line", (x_in, z_top - R_ARM), (0, -1), drop),
+            ("arc", (x_in - R_SEAT, zs + R_SEAT), R_SEAT, 0.0, -math.pi / 2),
+            ("line", (x_in - R_SEAT, zs), (-1, 0), 1.0),
+        ], drop
+
+    def centre(sp, zs):
+        """sp: 팔걸이 위 가운데에서 바깥쪽(+)으로 잰 길이. 단면 위 자리 (x, z)"""
+        if sp >= 0:
+            return walk(out_segs, sp)
+        return walk(in_segs(zs)[0], -sp)
+
+    def place(s, y):
+        """s: 안쪽 끝에서 담요 길이 방향 거리, y: 폭 방향 (Blender y, 가운데 0). 자리 (Blender 로컬)"""
+        sp = s - s_c
+        yb = y - 0.02  # 담요 가운데가 2cm 앞
+        zs = seat_top(-yb)
+        x, z = centre(sp, zs)
+        eps = 0.002
+        xa, za = centre(sp - eps, zs)
+        xb, zb = centre(sp + eps, zs)
+        tx, tz = xb - xa, zb - za
+        ln = math.hypot(tx, tz)
+        nx_, nz_ = -tz / ln, tx / ln  # 천의 바깥쪽 (팔걸이 위에서는 위, 바깥 늘어짐에서는 +x, 방석 위에서는 위)
+        f = sum(a * math.sin(2 * math.pi * y / lam + ph + tw * sp) for lam, a, ph, tw in FOLDS) / f_norm
+        if sp > 0:  # 바깥: 모서리에서 6cm 지나 주름이 생기고 아래로 갈수록 깊어진다. 끝이 조금 벌어진다
+            t = min(1.0, max(0.0, sp - edge) / D_OUT)
+            amp = smooth(0.0, 0.06, sp - edge) * (0.005 + 0.032 * t ** 1.3)
+            return Vector((x + nx_ * amp * f + 0.012 * t * t, yb, z + nz_ * amp * f))
+        _, drop = in_segs(zs)
+        u = -sp - edge  # 안쪽 모서리부터 잰 길이
+        u_seat = u - drop - R_SEAT * math.pi / 2  # 방석 위에 누운 길이
+        # 안쪽으로 내려오는 면: 얕은 주름, 가운데가 방석 쪽으로 조금 처진다
+        hang = smooth(0.0, 0.05, u) * 0.006 * f + 0.008 * math.sin(math.pi * min(1.0, max(0.0, u / drop)))
+        w = smooth(-0.03, 0.04, u_seat)  # 0: 매달림, 1: 방석 위에 누움
+        lie = (0.003 + 0.016 * smooth(0.0, 0.15, u_seat)) * 0.5 * (1 + f)  # 방석 위: 위로만 부푼다
+        disp = (1 - w) * hang + w * lie
+        p = Vector((x + nx_ * disp, yb, z + nz_ * disp))
+        if w > 0:  # 방석 면에 붙인다 (어림한 높이 zs 대신 실제 면 + c)
+            hit = cush_bvh.ray_cast(Vector((x, yb, zs + 0.06)), Vector((0, 0, -1)), 0.2)[0]
+            if hit is not None:
+                p.z += w * (hit.z + c - zs)
+        return p
+
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.verify()
     bmesh.ops.create_grid(bm, x_segments=nx, y_segments=ny, size=0.5, calc_uvs=True)
@@ -132,60 +239,13 @@ def drape_blanket(colliders):
         for lo in f.loops:
             u, v = lo[uvl].uv
             lo[uvl].uv = (u * L_, v * W_)
-    arm_top = ARM_Y1 + 0.014
     for v in bm.verts:
-        x = v.co.x * L_
-        y = v.co.y * W_
-        # 팔걸이 위에서 양쪽으로 살짝 처진 채로 시작한다 (시뮬레이션이 짧아지게)
-        v.co = Vector((XS + x, y - 0.02, arm_top - 0.25 * x * x))
+        v.co = place((v.co.x + 0.5) * L_, v.co.y * W_)
     me = bpy.data.meshes.new("LOUNGE_blanket")
     bm.to_mesh(me)
     bm.free()
     me.materials.append(geo.placeholder("M_wool"))
     obj = lib.new_object("LOUNGE_blanket", me, col, root)
-    lib.shade_smooth(obj)
-    floor_me = bpy.data.meshes.new("TMP_floor")
-    floor_me.from_pydata([(-2, -2, 0.0), (2, -2, 0.0), (2, 2, 0.0), (-2, 2, 0.0)], [], [(0, 1, 2, 3)])
-    floor = lib.new_object("TMP_floor", floor_me, col, root)
-    added = []
-    try:
-        for o in [*colliders, floor]:
-            m = o.modifiers.new("Collision", "COLLISION")
-            o.collision.thickness_outer = 0.004
-            o.collision.cloth_friction = 20.0
-            added.append((o, m))
-        mod = obj.modifiers.new("Cloth", "CLOTH")
-        cs = mod.settings
-        cs.quality = 8
-        cs.mass = 0.35
-        cs.air_damping = 2.0
-        cs.tension_stiffness = 15
-        cs.compression_stiffness = 15
-        cs.shear_stiffness = 6
-        cs.bending_stiffness = 0.6
-        mod.collision_settings.distance_min = 0.004
-        mod.collision_settings.collision_quality = 3
-        mod.collision_settings.use_self_collision = False
-        frames = 70
-        mod.point_cache.frame_start = 1
-        mod.point_cache.frame_end = frames
-        scene = bpy.context.scene
-        for f in range(1, frames + 1):
-            scene.frame_set(f)
-        dg = bpy.context.evaluated_depsgraph_get()
-        new_me = bpy.data.meshes.new_from_object(obj.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
-        obj.modifiers.remove(mod)
-        old = obj.data
-        obj.data = new_me
-        bpy.data.meshes.remove(old)
-        new_me.name = "LOUNGE_blanket"
-        scene.frame_set(1)
-    finally:
-        for o, m in added:
-            if o.name in bpy.data.objects and m.name in o.modifiers:
-                o.modifiers.remove(m)
-        bpy.data.objects.remove(floor, do_unlink=True)
-        bpy.data.meshes.remove(floor_me)
     sol = obj.modifiers.new("Solidify", "SOLIDIFY")
     sol.thickness = 0.007
     sol.offset = 0.0
@@ -196,7 +256,7 @@ def drape_blanket(colliders):
     return obj
 
 
-blanket = drape_blanket([frame_obj, cush_obj])
+blanket = drape_blanket(cush_obj)
 
 # ---------------------------------------------------------------- 협탁 + 찻주전자, 찻잔, 엎어 둔 책
 st = P.SIDE_TABLE
