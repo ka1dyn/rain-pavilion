@@ -29,13 +29,11 @@ export default function Loading() {
   const filesDone = total > 0 && !active && loaded >= total;
   const ready = filesDone && frameReady && assets.done >= assets.total;
   const [entered, setEntered] = useState(false);
-  const [tested, setTested] = useState(false);
   const [ripples, setRipples] = useState<number[]>([]);
   const rippleId = useRef(0);
 
   const testSound = () => {
     playDrop();
-    setTested(true);
     const id = ++rippleId.current;
     setRipples((r) => [...r, id]);
   };
@@ -108,7 +106,7 @@ export default function Loading() {
           (#05070c → 5,7,12 vs 2,5,12) 타일 높이(뷰포트의 약 1/4)만 한 가로 띠가 보였다 */}
       <div className="flex flex-col items-center gap-7 will-change-transform">
         {/* 소리 확인: 누르면 아이콘에서 물결이 퍼지며 물방울 소리가 난다. 물결은 봤는데 소리가 없으면 볼륨을 올리게.
-            아이콘을 위, 문구를 아래에 둬서 문구 길이가 바뀌어도 아이콘은 가운데에 그대로다 */}
+            문구는 누른 뒤에도 그대로 둔다. 소리를 못 들은 사람이 긴 안내문을 읽기보다 한 번 더 눌러 볼 것 같아서다 */}
         <button
           className="flex cursor-pointer flex-col items-center gap-2.5 px-2 py-1 text-[11px] uppercase tracking-[0.32em] text-[#8a8e97] transition-colors duration-300 hover:text-[#d4d6db] disabled:pointer-events-none"
           onClick={testSound}
@@ -125,9 +123,7 @@ export default function Loading() {
               />
             ))}
           </span>
-          <span aria-live="polite">
-            {tested ? "turn it up if you didn't hear it" : "tap to test sound"}
-          </span>
+          <span>click to test sound</span>
         </button>
         <div className="flex h-12 items-center">
           {ready ? (
