@@ -103,7 +103,10 @@ export default function Loading() {
         testSound();
       }}
     >
-      <div className="flex flex-col items-center gap-7">
+      {/* 콘텐츠를 따로 합성 레이어로 뺀다(will-change-transform). 배경과 같은 레이어에 그리면 콘텐츠가 걸친 래스터 타일만
+          텍스처로 그려지고 나머지는 단색 타일로 처리되는데, macOS + sRGB가 아닌 모니터에서는 두 경로의 색 변환이 달라
+          (#05070c → 5,7,12 vs 2,5,12) 타일 높이(뷰포트의 약 1/4)만 한 가로 띠가 보였다 */}
+      <div className="flex flex-col items-center gap-7 will-change-transform">
         {/* 소리 확인: 누르면 아이콘에서 물결이 퍼지며 물방울 소리가 난다. 물결은 봤는데 소리가 없으면 볼륨을 올리게.
             아이콘을 위, 문구를 아래에 둬서 문구 길이가 바뀌어도 아이콘은 가운데에 그대로다 */}
         <button
