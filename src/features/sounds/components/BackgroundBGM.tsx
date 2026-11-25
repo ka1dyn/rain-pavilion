@@ -1,6 +1,6 @@
 import { OverlayTypes, useOverlay, useSoundVol, useStart, useAudio } from "@/shared/stores";
 import { useEffect } from "react";
-import { fadeInAndPlay, fadeOutAndPause } from "../utils/soundEffect";
+import { fadeInAndPlay, fadeOutAndPause, fadeOutAndStop } from "../utils/soundEffect";
 import { useShallow } from "zustand/shallow";
 import { useSound } from "../hooks/useSound";
 
@@ -60,6 +60,10 @@ export function BackgroundBGM() {
       fadeInAndPlay(bgSound.current, 1, music);
     } else if (type == OverlayTypes.SCREEN) {
       fadeOutAndPause(bgSound.current);
+    } else if (type === OverlayTypes.NONE) {
+      // 인트로 다시 보기(intro/replay.ts): 처음 들어왔을 때처럼 연출 동안에는 빗소리만 둔다.
+      // 노래는 줄여 멈추고 처음으로 되감아, 연출이 끝나 홈에 도착하면(HOME) 처음부터 다시 나온다
+      fadeOutAndStop(bgSound.current, 0.6);
     }
   }, [type, bgSound]);
 

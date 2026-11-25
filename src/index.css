@@ -101,6 +101,16 @@ body {
   opacity: 0;
   transition-duration: 0.6s;
 }
+/* 홈 전체가 pre로 돌아갈 때(Intro 다시 보기)는 시간차 없이 바로 사라진다 (11-26).
+   .home-root에만 건다: About을 닫을 때처럼 안쪽 영역만 pre가 되는 경우는 위의 부드러운 퇴장을 그대로 쓴다.
+   pre → in(나타날 때)은 도착 상태의 transition을 쓰므로 등장 애니메이션은 그대로다 */
+.home-root[data-home="pre"] {
+  transition: visibility 0s;
+}
+.home-root[data-home="pre"] .home-reveal,
+.home-root[data-home="pre"] .home-scrim {
+  transition: none;
+}
 
 /* 키보드 포커스는 얇은 테두리로만 보인다 */
 .home-root :is(button, a):focus-visible,
