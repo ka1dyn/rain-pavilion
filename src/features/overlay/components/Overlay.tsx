@@ -31,7 +31,7 @@ export default function Overlay() {
         onExplore={toExplore}
       />
       {active && type === OverlayTypes.EXPLORE && (
-        <ExploreOverlay homeClick={toHome} screenClick={toScreen} />
+        <ExploreOverlay homeClick={toHome} />
       )}
       {active && type === OverlayTypes.SCREEN && (
         <ScreenOverlay backClick={back} />

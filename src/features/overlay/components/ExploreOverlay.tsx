@@ -1,22 +1,21 @@
-import RightNav from "./RightNav";
+import { cn } from "@/shared/utils";
+import { CornerShade, STATUS_TEXT, StatusItems } from "./StatusCorner";
 
 // 탐험(전체 3D): 조작을 가리지 않게 최소한만 둔다.
-// 맥북은 장면에서 직접 눌러도 열린다 (scene/mac/Mac.tsx).
+// 왼쪽 위 홈으로 돌아가기, 왼쪽 아래 홈과 같은 시간·소리 아이콘.
+// 맥북은 장면에서 직접 눌러 연다 (scene/mac/Mac.tsx). 11-26: 오른쪽 아래 "Open the MacBook"·오른쪽 위 아이콘들은 뺐다.
 interface ExploreOverlayProps {
   homeClick: () => void;
-  screenClick: () => void;
 }
 
-export default function ExploreOverlay({
-  homeClick,
-  screenClick,
-}: ExploreOverlayProps) {
+export default function ExploreOverlay({ homeClick }: ExploreOverlayProps) {
   return (
     <div className="font-pretendard text-[#d4d4d4]">
-      <RightNav />
+      <CornerShade />
 
+      {/* 11-26: 15px에서 키웠다. 누르는 자리도 넉넉하게 (py) */}
       <button
-        className="home-link absolute left-10 top-10 animate-slide-up pointer-events-auto cursor-pointer text-[15px] hover:text-white"
+        className="home-link absolute left-6 top-7 animate-slide-up pointer-events-auto cursor-pointer py-1.5 text-[18px] hover:text-white md:left-10 md:top-9"
         onClick={homeClick}
       >
         <span aria-hidden>←</span> home
@@ -27,12 +26,14 @@ export default function ExploreOverlay({
         drag to look around · click the macbook to open it
       </p>
 
-      <button
-        className="home-link absolute bottom-10 right-10 animate-slide-up pointer-events-auto cursor-pointer text-[15px] hover:text-white"
-        onClick={screenClick}
+      <div
+        className={cn(
+          "absolute bottom-0 left-0 flex items-center gap-7 px-6 pb-7 animate-slide-up md:px-10",
+          STATUS_TEXT,
+        )}
       >
-        Open the MacBook <span aria-hidden>↗</span>
-      </button>
+        <StatusItems />
+      </div>
     </div>
   );
 }

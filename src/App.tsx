@@ -1,10 +1,10 @@
 import Scene from "@/features/scene/Scene";
-import { useFullscreen, useStart } from "@/shared/stores";
+import { useStart } from "@/shared/stores";
 import Loading from "@/features/intro/Loading";
 import Cinematic from "@/features/intro/Cinematic";
 import { Route } from "wouter";
 import Overlay from "@/features/overlay/components/Overlay";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense } from "react";
 import Home from "@/features/screen/components/Home"; // 노트북 화면 디버깅용
 import { IS_LAB } from "@/features/lab/store";
 
@@ -21,20 +21,6 @@ const Agentation = import.meta.env.DEV
 
 function App() {
   const introDone = useStart((state) => state.introDone);
-  const setFullscreen = useFullscreen((state) => state.setFullscreen);
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      const isNowFullscreen = !!document.fullscreenElement;
-      setFullscreen(isNowFullscreen);
-    };
-
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-
-    return () => {
-      document.removeEventListener("fullscreenchange", handleFullscreenChange);
-    };
-  }, []);
 
   return (
     <>

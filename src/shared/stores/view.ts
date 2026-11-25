@@ -21,11 +21,6 @@ export interface OverlayType {
   setPrev: (newPrev: OverlayTypes) => void;
 }
 
-export interface FullsceenType {
-  fullscreen: boolean;
-  setFullscreen: (newState: boolean) => void;
-}
-
 export interface DiveType {
   dive: boolean;
   setDive: (newState: boolean) => void;
@@ -47,13 +42,6 @@ export const useOverlay = create<OverlayType>((set) => ({
   },
   setPrev: (newPrev: OverlayTypes) => {
     set({ prev: newPrev });
-  },
-}));
-
-export const useFullscreen = create<FullsceenType>((set) => ({
-  fullscreen: false,
-  setFullscreen: (newState: boolean) => {
-    set({ fullscreen: newState });
   },
 }));
 
