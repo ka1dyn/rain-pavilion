@@ -48,6 +48,17 @@ export const homeFov = (aspect?: number) => {
   return Math.max(n.homeFov, fit);
 };
 
+// 맥북 화면 자세의 세로 화각: 홈 화각에서 BASE_FOV(50°) 쪽으로 SCREEN_FOV_BLEND만큼만 간다.
+// 11-26: 예전에는 맥북 화면이 늘 50°라, 홈(데스크톱 26°)과 오갈 때 카메라가 움직이는 2초 동안 화각이 24° 바뀌었다.
+// 움직이며 화각이 바뀌는 돌리 줌 느낌은 남기고 싶지만 너무 세서(멀미) 절반으로 줄인다:
+//   데스크톱 26° -> 38° (+12°), 태블릿 세로 39.5° -> 44.8° (+5°), 휴대폰 세로 60.7° -> 55.4° (-5°)
+// 화면 평면은 카메라를 정면으로 보므로 화각이 달라도 모양이 그대로고, 화면이 차지하는 크기는 거리로 맞춘다 (Screen.tsx fitDistance)
+const SCREEN_FOV_BLEND = 0.5;
+export const screenFov = (aspect?: number) => {
+  const home = homeFov(aspect);
+  return home + (BASE_FOV - home) * SCREEN_FOV_BLEND;
+};
+
 export const homePose = (): { pos: Wpos; target: Wpos } => {
   const n = useLab.getState().scene;
   const { target, pos, cameraRef } = useCameraInit.getState();
@@ -249,7 +260,7 @@ export default function useCameraAnim() {
     move({
       pos,
       target,
-      fov: BASE_FOV,
+      fov: screenFov(useCameraInit.getState().cameraRef?.current?.aspect),
       shift: 0,
       duration: 2,
       ease: GsapEase.POWER2_INOUT,

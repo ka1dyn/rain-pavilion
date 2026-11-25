@@ -14,6 +14,7 @@ import * as THREE from "three";
 import { useShallow } from "zustand/shallow";
 import { useLab } from "@/features/lab/store";
 import { ScreenImpostor } from "./utils/ScreenImpostor";
+import { screenFov } from "@/shared/hooks/useCameraAnim";
 
 // 화면 높이가 이 값(CSS px)보다 작게 보이면 대체 그림으로 바꾸고, 더 크게 보이면 DOM으로 돌아온다.
 // 전체 장면 시점에서는 약 30px이다. 두 값 사이에서는 지금 상태를 유지한다.
@@ -82,10 +83,12 @@ export default function Screen({ ...props }: screenProps) {
     const direction = new THREE.Vector3();
     groupRef.current.getWorldDirection(direction);
 
+    // 화면 화각(screenFov)으로 화면이 화면의 SCREEN_FILL을 채우는 거리
     const distance = fitDistance(
       SCREEN_WORLD.w / 2,
       SCREEN_WORLD.h / 2,
       aspect,
+      screenFov(aspect),
     );
     const cameraPos = worldPosition
       .clone()

@@ -1,7 +1,6 @@
 import { OverlayTypes, useCameraBlock, useCameraInit, useOverlay } from "@/shared/stores";
 import { GsapEase } from "@/shared/constants/gsap";
 import gsap from "gsap";
-import { BASE_FOV } from "@/shared/constants/camera";
 import { overviewFov } from "@/shared/utils/cameraFit";
 import { useShallow } from "zustand/shallow";
 import { useEffect, useRef } from "react";
@@ -10,7 +9,7 @@ import { degToRad } from "three/src/math/MathUtils.js";
 import * as THREE from "three";
 import { type OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useFrame, useThree } from "@react-three/fiber";
-import { homeFov, homePose, isCameraMoving, overviewPose } from "@/shared/hooks/useCameraAnim";
+import { homeFov, homePose, isCameraMoving, overviewPose, screenFov } from "@/shared/hooks/useCameraAnim";
 import { applyViewShift, homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { homeMotion } from "@/shared/utils/homeMotion";
 
@@ -34,8 +33,9 @@ export default function CameraControl() {
   // Do NOT pass a `fov` prop to <PerspectiveCamera> below: drei reapplies props
   // on re-render and would clobber whatever the tween left behind.
   //
-  // The screen close-up fits the monitor by distance (see Screen.tsx), so it
-  // always uses BASE_FOV. Only the overview pose widens as the viewport
+  // The screen close-up fits the monitor by distance (see Screen.tsx) at
+  // screenFov: halfway from the home FOV to BASE_FOV, so the home <-> screen
+  // flight changes the FOV only half as much. Only the overview pose widens as the viewport
   // narrows, and only up to MAX_FOV -- past that the room crops instead of
   // going fisheye.
   //
@@ -47,7 +47,7 @@ export default function CameraControl() {
 
     // Only the overview pose widens: EXPLORE, and NONE (intro + opening
     // cinematic), which starts from the overview. HOME uses its own narrow FOV
-    // (homeFov, lab store); the screen close-up keeps BASE_FOV. Mid-tween (the
+    // (homeFov, lab store); the screen close-up uses screenFov. Mid-tween (the
     // opening move) the tween owns the FOV.
     const t = typeRef.current;
     if (t === OverlayTypes.NONE && isCameraMoving()) return;
@@ -56,7 +56,7 @@ export default function CameraControl() {
         ? overviewFov(size.width / size.height)
         : t === OverlayTypes.HOME
           ? homeFov(size.width / size.height)
-          : BASE_FOV;
+          : screenFov(size.width / size.height);
     camera.updateProjectionMatrix();
   }, [size]);
 
