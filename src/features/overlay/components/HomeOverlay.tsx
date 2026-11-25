@@ -164,8 +164,9 @@ export default function HomeOverlay({
           </h1>
         </div>
         <div className="flex flex-col items-center">
+          {/* 휴대폰(md 미만)에서는 설명을 띄우지 않는다 (11-26). 제목 아래에 버튼만 둔다 */}
           <p
-            className="home-reveal mb-6 md:mb-7 max-w-[560px] text-[15px] md:text-[16px] leading-relaxed text-[#cfcfcf] [text-shadow:0_1px_12px_rgba(0,0,0,0.6)]"
+            className="home-reveal mb-7 hidden max-w-[560px] text-[16px] leading-relaxed md:block text-[#cfcfcf] [text-shadow:0_1px_12px_rgba(0,0,0,0.6)]"
             style={order(4)}
           >
             {HOME_COPY.description}
@@ -260,14 +261,6 @@ export default function HomeOverlay({
         >
           {/* 시간 · 소리 아이콘 (누르면 음소거, 올리면 빗소리·음악 음량). 탐험 화면과 같다 (StatusCorner.tsx) */}
           <StatusItems />
-          {/* 좁은 화면에서는 위 네비 대신 여기서 About을 연다 */}
-          <button
-            className="home-link pointer-events-auto cursor-pointer uppercase hover:text-white sm:hidden"
-            aria-current={about}
-            onClick={() => setAbout((v) => !v)}
-          >
-            about
-          </button>
         </div>
         <span className="home-reveal" style={order(6)}>
           {HOME_COPY.copyright}
