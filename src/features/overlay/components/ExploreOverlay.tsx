@@ -13,9 +13,9 @@ export default function ExploreOverlay({ homeClick }: ExploreOverlayProps) {
     <div className="font-pretendard text-[#d4d4d4]">
       <CornerShade />
 
-      {/* 11-26: 15px에서 키웠다. 누르는 자리도 넉넉하게 (py) */}
+      {/* 11-26: 15px에서 키웠다. 위아래 여백(py)은 주지 않는다 (밑줄이 여백 아래로 내려간다, index.css .home-link) */}
       <button
-        className="home-link absolute left-6 top-7 animate-slide-up pointer-events-auto cursor-pointer py-1.5 text-[18px] hover:text-white md:left-10 md:top-9"
+        className="home-link absolute left-6 top-7 animate-slide-up pointer-events-auto cursor-pointer text-[18px] hover:text-white md:left-10 md:top-9"
         onClick={homeClick}
       >
         <span aria-hidden>←</span> home
