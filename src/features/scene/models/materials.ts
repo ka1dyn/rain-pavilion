@@ -27,6 +27,7 @@ type Spec = {
   lampGlow?: boolean; // 등 빛이 비쳐 보이는 갓 (리넨). 세기는 실험실 "갓 발광"
   gain?: number; // 어두운 스캔 텍스처를 밝힌다 (색에 곱하는 선형 배율, 1보다 클 수 있다)
   leaf?: boolean; // 잎 셰이더: 뒤에서 오는 빛이 비쳐 나오고 젖은 반짝임이 있다 (Phong에 덧붙인다)
+  print?: string; // 그림 텍스처 (TEX/{id}.ktx2). 반복·노멀 없이 UV 0~1을 그대로 쓴다 (스케치북 면, 포스트잇 낙서)
 };
 
 const SPECS: Record<string, Spec> = {
@@ -58,6 +59,21 @@ const SPECS: Record<string, Spec> = {
   M_book_b: { kind: "lambert", nor: "book_pattern", color: "#6c2b21", tile: 0.25 },
   M_paper: { kind: "lambert", color: "#e7e0d0" },
   M_bamboo: { kind: "lambert", color: "#b8955c" },
+  // 책상 소품 (11-25). 그림은 아틀라스 한 장(desk_prints, scripts/build-desk-prints.mjs)이고 재질 색이 종이·포스트잇 색을 정한다
+  M_felt: { kind: "lambert", nor: "hessian_230", color: "#4a4642", tile: 0.06, normalScale: 0.5 },
+  M_board: { kind: "lambert", nor: "book_pattern", color: "#2b2d30", tile: 0.12 },
+  M_sketch: { kind: "lambert", print: "desk_prints", color: "#f4efe4" },
+  M_sticky_y: { kind: "lambert", print: "desk_prints", color: "#f4d35e" },
+  M_sticky_p: { kind: "lambert", print: "desk_prints", color: "#f3a5b2" },
+  M_sticky_edge: { kind: "lambert", color: "#d9b54d" },
+  M_sticky_p_edge: { kind: "lambert", color: "#d98e9b" },
+  M_pencil: { kind: "phong", color: "#2e4a3c", shininess: 45, specular: "#2a2a2a" },
+  M_pencil_wood: { kind: "lambert", color: "#d8ae80" },
+  M_graphite: { kind: "phong", color: "#2a2a2c", shininess: 60, specular: "#4a4a4a" },
+  M_eraser: { kind: "lambert", color: "#d88c83" },
+  M_hp_shell: { kind: "lambert", color: "#cfc6b8" },
+  M_hp_pad: { kind: "phong", color: "#b8ad9c", shininess: 14, specular: "#181818" },
+  M_hp_cloth: { kind: "lambert", color: "#3d3a37" },
   // 실외 (비를 맞는 것은 Phong으로 젖은 윤기)
   M_bench: { kind: "phong", tex: "teak_veneer", color: "#cac2b6", tile: 1.0, shininess: 24, specular: "#1c1c1c" },
   M_bark: { kind: "lambert", tex: "pine_bark", color: "#ffffff", tile: 0.6, rot: true },
@@ -70,6 +86,7 @@ const SPECS: Record<string, Spec> = {
 
 const SETS_WITH_COLOR = new Set(Object.values(SPECS).flatMap((s) => (s.tex ? [s.tex] : [])));
 const NORMAL_SETS = new Set(Object.values(SPECS).flatMap((s) => [s.tex, s.nor].filter(Boolean) as string[]));
+const PRINT_SETS = new Set(Object.values(SPECS).flatMap((s) => (s.print ? [s.print] : [])));
 
 // 텍스처는 한 번만 읽는다 (모든 모델이 같은 Promise를 기다린다)
 let texPromise: Promise<Map<string, THREE.Texture>> | null = null;
@@ -79,6 +96,7 @@ function loadTextures(gl: THREE.WebGLRenderer) {
     const jobs: Promise<[string, THREE.Texture]>[] = [];
     for (const id of SETS_WITH_COLOR) jobs.push(loader.loadAsync(`${TEX}/${id}_col.ktx2`).then((t) => [`${id}_col`, t]));
     for (const id of NORMAL_SETS) jobs.push(loader.loadAsync(`${TEX}/${id}_nor.ktx2`).then((t) => [`${id}_nor`, t]));
+    for (const id of PRINT_SETS) jobs.push(loader.loadAsync(`${TEX}/${id}.ktx2`).then((t) => [`${id}_print`, t]));
     texPromise = Promise.all(jobs).then((list) => new Map(list));
   }
   return texPromise;
@@ -97,8 +115,22 @@ function placed(src: THREE.Texture, spec: Spec, color: boolean) {
   return t;
 }
 
+// 그림 텍스처: 아틀라스의 한 자리를 UV 0~1로 그대로 붙인다. 비스듬히 보는 종이라 비등방 필터를 높게 둔다
+function printed(src: THREE.Texture) {
+  const t = src.clone();
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.anisotropy = 8;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
 function build(name: string, spec: Spec, tex: Map<string, THREE.Texture>, vertexColors: boolean) {
-  const map = spec.tex ? placed(tex.get(`${spec.tex}_col`)!, spec, true) : null;
+  const map = spec.print
+    ? printed(tex.get(`${spec.print}_print`)!)
+    : spec.tex
+      ? placed(tex.get(`${spec.tex}_col`)!, spec, true)
+      : null;
   const norId = spec.nor ?? spec.tex;
   const normalMap = norId ? placed(tex.get(`${norId}_nor`)!, spec, false) : null;
   const common = {
