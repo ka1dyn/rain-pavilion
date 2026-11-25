@@ -1,21 +1,57 @@
 import { Leva, button, folder, useControls } from "leva";
 import { useEffect } from "react";
-import { DESK_LAMP_REF, IS_MSAA, LAMP_REF, useLab, type LabTool, type TitleColor } from "../store";
+import { DESK_LAMP_REF, IS_MSAA, LAMP_REF, useLab, type LabTool, type TitleExit, type TitleFont } from "../store";
 import { OverlayTypes, useCameraInit, useOverlay } from "@/shared/stores";
 import { homePose, isCameraMoving, overviewPose } from "@/shared/hooks/useCameraAnim";
 import { homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { LAYOUT } from "@/features/scene/models/layout";
+import LabTitlePreview from "./LabTitlePreview";
+import { TITLE_FONTS } from "@/features/intro/constants";
+
+// 제목 글꼴 비교용: Pretendard 밖의 글꼴을 Google Fonts에서 한 번에 받는다 (실험실에서만)
+function loadTitleFonts() {
+  if (document.getElementById("lab-title-fonts")) return;
+  const families = Object.values(TITLE_FONTS).flatMap((f) => (f.google ? [`family=${f.google}`] : []));
+  const link = document.createElement("link");
+  link.id = "lab-title-fonts";
+  link.rel = "stylesheet";
+  link.href = `https://fonts.googleapis.com/css2?${families.join("&")}&display=swap`;
+  document.head.appendChild(link);
+}
 
 // leva 패널 값을 실험실 스토어로 옮긴다. 장면 컴포넌트는 스토어만 읽는다.
 export default function LabPanel() {
+  useEffect(loadTitleFonts, []);
   // 주제별로 묶었다.
   const v = useControls({
+    // 시네마틱(Enter 뒤)에서 쓰는 제목. 아래 두 미리보기로 아무 때나 바로 확인한다
     "오프닝 제목": folder({
-      "제목 색": {
-        value: "ochre",
-        options: { "누런 노랑": "ochre", "진한 파랑": "blue", 흰색: "white" },
+      "제목 미리보기 (계속 보이기)": false,
+      "등장·퇴장 재생": button(() => useLab.setState({ titlePlay: performance.now() })),
+      글꼴: {
+        value: "bebas",
+        options: Object.fromEntries(Object.entries(TITLE_FONTS).map(([k, f]) => [f.label, k])),
       },
-      "돌 질감": true,
+      "대문자 (높이 맞추기)": true,
+      "글자 크기": { value: 1.7, min: 0.4, max: 2.5, step: 0.05 },
+      "세로 길이": { value: 1.4, min: 1, max: 3, step: 0.05 },
+      // 쨍한 색 세 가지를 바로 비교한다. "직접 고르기"일 때만 아래 컬러 피커 값을 쓴다
+      "색 프리셋": {
+        value: "custom",
+        options: {
+          "직접 고르기 (아래 색)": "custom",
+          "쨍한 노랑": "#ffe100",
+          "쨍한 하양": "#ffffff",
+          "쨍한 파랑": "#2563ff",
+        },
+      },
+      // 질감을 켜면 평균 63% 밝기가 된다. 이전 시안: 누런 노랑 #f0b63a(+돌 질감), 진한 파랑 #4f86f0
+      "제목 색": "#f2f0ec",
+      "돌 질감": false,
+      "사라지는 방향": {
+        value: "down",
+        options: { "아래로 (다시 잠긴다)": "down", "위로 (빠져나간다)": "up" },
+      },
     }),
     모델: folder({
       "정자 (+물튀김)": true,
@@ -304,12 +340,24 @@ export default function LabPanel() {
     return () => cancelAnimationFrame(id);
   }, [camKey]);
 
+  // 고른 글꼴을 바로 받아 둔다. @font-face는 처음 쓰일 때 받으므로, 안 그러면 시네마틱 도중에 글꼴이 바뀌어 보인다
+  const titleFont = TITLE_FONTS[v.글꼴 as TitleFont];
+  useEffect(() => {
+    document.fonts.load(`${titleFont.weight} 1em ${titleFont.family}`).catch(() => {});
+  }, [titleFont]);
+
   const key = JSON.stringify(v);
   useEffect(() => {
     useLab.setState({
       tool: v["측정 도구"] as LabTool,
-      titleColor: v["제목 색"] as TitleColor,
+      titleSize: v["글자 크기"],
+      titleStretch: v["세로 길이"],
+      titleFont: v.글꼴 as TitleFont,
+      titleUpper: v["대문자 (높이 맞추기)"],
+      titleColor: v["색 프리셋"] === "custom" ? v["제목 색"] : v["색 프리셋"],
       titleTexture: v["돌 질감"],
+      titleExit: v["사라지는 방향"] as TitleExit,
+      titlePreview: v["제목 미리보기 (계속 보이기)"],
       dpr: v.DPR as "default" | number,
       post: v["후처리 (Bloom + 대비)"],
       lambert: v["재질 Lambert 테스트 (맥북 제외)"],
@@ -453,11 +501,14 @@ export default function LabPanel() {
 
   // 사이트 오버레이가 큰 z-index를 쓰므로 패널을 그 위로 올린다.
   return (
-    <div style={{ position: "fixed", top: 0, right: 0, zIndex: 10000004 }}>
-      <Leva
-        titleBar={{ title: "R3F 실험실" }}
-        theme={{ sizes: { rootWidth: "360px", controlWidth: "120px" } }}
-      />
-    </div>
+    <>
+      <LabTitlePreview />
+      <div style={{ position: "fixed", top: 0, right: 0, zIndex: 10000004 }}>
+        <Leva
+          titleBar={{ title: "R3F 실험실" }}
+          theme={{ sizes: { rootWidth: "360px", controlWidth: "120px" } }}
+        />
+      </div>
+    </>
   );
 }

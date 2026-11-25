@@ -1,19 +1,27 @@
 import { create } from "zustand";
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
-import { TITLE_TEXTURE } from "./Cinematic";
+import { useLab } from "@/features/lab/store";
+import { TITLE_TEXTURE } from "./constants";
 
 // 인트로 로딩 동안 미리 받아 두는 이미지·글꼴. 3D 모델·텍스처·소리는 three의 로딩 매니저(useProgress)가 따로 센다.
 // 이미지는 받기만 하지 않고 디코딩까지 끝내 둔다(img.decode). 그래야 맥북 화면 배경(3000 ~ 3840px)을
 // 처음 그리거나 바꿀 때 메인 스레드에서 디코딩하느라 프레임이 끊기지 않는다.
 // 프로젝트 글(public/content)의 이미지·GIF(약 34MB)는 글을 열 때 받는다.
 
-const IMAGES = [...new Set<string>([...Object.values(PUBLIC_IMAGES), TITLE_TEXTURE])];
+// 제목 돌 질감은 기본으로 쓸 때만 미리 받는다 (11-25부터 기본은 질감 없음. 실험실에서 켜면 그때 받는다)
+const IMAGES = [
+  ...new Set<string>([
+    ...Object.values(PUBLIC_IMAGES),
+    ...(useLab.getState().titleTexture ? [TITLE_TEXTURE] : []),
+  ]),
+];
 // 화면에 쓰는 글꼴 굵기들. @font-face는 처음 쓰일 때 받으므로 여기서 미리 부른다
 const FONTS = [
   '400 16px "Pretendard"',
   '500 16px "Pretendard"',
   '700 16px "Pretendard"',
   'italic 400 16px "Instrument Serif"',
+  '400 16px "Bebas Neue"', // 오프닝 제목
   '400 16px "Roboto Mono"',
 ];
 
