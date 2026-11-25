@@ -1,11 +1,23 @@
-"""작업 책상 세트: 호두나무 책상(얕은 서랍), 참나무 의자(종이끈 엮은 좌판), 황동 스탠드, 리넨 펜던트,
-머그, 양장 책 3권, 노트(고무줄, 가름끈)와 펜.
+"""작업 책상 세트: 호두나무 책상(얕은 서랍), 참나무 의자(종이끈 엮은 좌판), 황동 스탠드, 리넨 펜던트, 머그,
+펠트 데스크 패드, 펼친 스케치북(연필, 가름끈, 고무줄, 붙여 둔 포스트잇), 포스트잇 묶음, 헤드폰과 거치대.
 
-좌표: DESK_root(책상 윗면 가운데) 기준 three 좌표. 의자는 DESK_chair_root(바닥) 기준, 앉는 사람이 -z를 본다.
+11-25 홈 화면 다시 잡기: 홈 카메라가 책상 정면 멀리서 좁은 화각(망원)으로 책상 하나만 본다. 하늘을 넓게 두려고
+카메라가 책상 윗면보다 약 0.4m만 높아서, 책상 위를 낮은 각도(약 10°)로 본다. 그래서
+- 납작한 물건보다 서 있는 실루엣이 장면을 만든다: 왼쪽 스탠드, 가운데 맥북, 오른쪽 헤드폰 거치대 (삼각 구도)
+- 맥북 바로 뒤·위에는 아무것도 두지 않는다 (맥북 위로 하늘과 제목까지 여백이 이어지게)
+- 스케치북 면은 스탠드 빛을 받는 밝은 면, 포스트잇은 끝이 들떠 낮은 각도에서도 모양이 보이게
+- 그림(와이어프레임 스케치, 포스트잇 낙서)은 텍스처 한 장에 모았다: scripts/build-desk-prints.mjs, 앱 재질 print
+책 3권, 노트와 펜은 뺐다 (11-23까지).
+
+좌표: DESK_root(책상 윗면 가운데) 기준 three 좌표 (x 오른쪽, y 위, z 앉는 쪽 = 홈 카메라 쪽).
+의자는 DESK_chair_root(바닥) 기준, 앉는 사람이 -z를 본다.
+맥북(앱 Mac.tsx, 실제보다 약 1.45배 큰 모델)은 움직이지 않는다. 책상 로컬로 x -0.209 ~ 0.247, z -0.137 ~ 0.191,
+화면 위 끝 높이 0.33. 1.1m 책상에서 맥북 양옆 빈 곳은 왼쪽 0.34m, 오른쪽 0.30m라 소품은 이 안에 둔다.
 """
 
 import math
 
+import bmesh
 from mathutils import Matrix, Vector
 
 import geo
@@ -190,10 +202,12 @@ lathe_y(lamp, [(0.0, 0.0), (0.068, 0.0), (0.0705, 0.004), (0.0705, 0.010), (0.06
                (0.013, 0.027), (0.0105, 0.031), (0.0, 0.031)], "M_brass", V3(lx, 0, lz), segments=64,
         sharp=(1, 2, 3))
 lamp.box3(lx - 0.006, lx + 0.006, 0.014, 0.022, lz + 0.044, lz + 0.056, "M_steel_black", long="x")  # 스위치
-joint = V3(lx, 0.418, lz)
+JOINT_Y = P.DESK_LAMP["joint"]  # 11-25: 0.418 -> 0.30 (갓이 맥북 옆 높이에 오게)
+joint = V3(lx, JOINT_Y, lz)
 lamp.tube([V3(lx, 0.028, lz), joint], 0.0075, "M_brass", sides=16, caps=False)
-arm_dir = Vector((0.55, 0.30, 0.35)).normalized()  # three 방향
-arm_end = V3(lx + arm_dir.x * 0.17, 0.418 + arm_dir.y * 0.17, lz + arm_dir.z * 0.17)
+# 11-25: 팔을 오른쪽(맥북 쪽) 대신 앞쪽으로 뻗는다. 갓이 맥북 왼쪽 위 모서리에 맞닿아 보이지 않게 (예전 0.55, 0.30, 0.35)
+arm_dir = Vector((0.30, 0.30, 0.55)).normalized()  # three 방향
+arm_end = V3(lx + arm_dir.x * 0.17, JOINT_Y + arm_dir.y * 0.17, lz + arm_dir.z * 0.17)
 lamp.tube([joint, arm_end], 0.0065, "M_brass", sides=16, caps=False)
 # 관절: 팔에 수직인 가로 원통 + 조임 손잡이 둘
 hinge = V3(-arm_dir.z, 0, arm_dir.x).normalized()
@@ -203,7 +217,7 @@ for s_ in (-1, 1):
               0.008, "M_brass", segments=20, smooth=True)
 lamp_obj = finish(lamp, bevel=0.0006, segments=1)
 # 갓: 테두리가 말린 원뿔. 바깥 -> 말린 테두리 -> 안쪽
-shade_dir = V3(0.30, -0.85, 0.42).normalized()
+shade_dir = V3(0.19, -0.81, 0.55).normalized()  # 11-25: 갓이 앞쪽 스케치북을 비춘다 (예전 0.30, -0.85, 0.42)
 shade = geo.Part("DESK_lamp_shade", col, desk_root, seed=122)
 L_SH = 0.15
 shade.lathe([(0.0, -0.004), (0.020, -0.004), (0.028, 0.002), (0.086, L_SH), (0.0895, L_SH + 0.002),
@@ -282,82 +296,384 @@ finish(hang, bevel=0)
 
 # ---------------------------------------------------------------- 머그 (돌림판 단면, 손잡이, 커피)
 mug = geo.Part("DESK_mug", col, desk_root, seed=141)
-mx, mz = 0.3847, -0.0393  # 11-23: 사용자가 Blender에서 옮긴 자리 (책상 로컬. 책상을 옮긴 만큼 뺐다). 손잡이는 맥북 반대쪽
+mx, mz = 0.40, 0.255  # 11-25: 맥북 오른쪽 앞, 헤드폰보다 확실히 앞 (컵 아래에 맞닿아 보이지 않게). 손잡이는 맥북 반대쪽. 예전 (0.3847, -0.0393)
 base = V3(mx, 0, mz)
 lathe_y(mug, [(0.0, 0.003), (0.030, 0.003), (0.031, 0.0), (0.036, 0.0), (0.040, 0.004), (0.0405, 0.030),
               (0.042, 0.070), (0.043, 0.092), (0.0425, 0.0945), (0.0392, 0.0945), (0.0388, 0.090), (0.0378, 0.050),
               (0.036, 0.013), (0.030, 0.009), (0.0, 0.009)], "M_ceramic", base, segments=64, sharp=(2, 3))
 lathe_y(mug, [(0.0383, 0.072), (0.0, 0.072)], "M_coffee", base, segments=64)
-handle = [V3(mx + 0.040, 0.076, mz), V3(mx + 0.058, 0.079, mz), V3(mx + 0.068, 0.068, mz), V3(mx + 0.069, 0.045, mz),
-          V3(mx + 0.062, 0.030, mz), V3(mx + 0.048, 0.026, mz), V3(mx + 0.039, 0.028, mz)]
-mug.sweep(handle, [(0.0055 * math.cos(a), 0.0042 * math.sin(a)) for a in (math.tau * k / 12 for k in range(12))],
+handle_ctrl = [V3(mx + 0.040, 0.076, mz), V3(mx + 0.058, 0.079, mz), V3(mx + 0.068, 0.068, mz), V3(mx + 0.069, 0.045, mz),
+               V3(mx + 0.062, 0.030, mz), V3(mx + 0.048, 0.026, mz), V3(mx + 0.039, 0.028, mz)]
+
+
+def catmull(pts, n):
+    """점들을 지나는 매끈한 곡선 (Catmull-Rom, 구간마다 n개). 11-25: 점 7개 꺾은선이라 손잡이가 각져 보였다"""
+    out = []
+    ext = [pts[0] * 2 - pts[1]] + list(pts) + [pts[-1] * 2 - pts[-2]]
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        for k in range(n):
+            t = k / n
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+                              + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t))
+    out.append(pts[-1].copy())
+    return out
+
+
+mug.sweep(catmull(handle_ctrl, 6),
+          [(0.0055 * math.cos(a), 0.0042 * math.sin(a)) for a in (math.tau * k / 16 for k in range(16))],
           "M_ceramic", closed=True, caps=True, smooth=True, up=V3(0, 0, 1))
 mug_obj = mug.finish()
 
-# ---------------------------------------------------------------- 양장 책 3권과 노트·펜
-books = geo.Part("DESK_books", col, desk_root, seed=151)
-y = 0.0
-for (bw_, bt, bd, rot, mat) in ((0.245, 0.034, 0.172, 6, "M_book_a"), (0.225, 0.026, 0.158, -4, "M_book_b"),
-                                (0.205, 0.022, 0.142, 11, "M_book_a")):
-    c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
-    cx0, cz0 = -0.4571, -0.0287  # 11-23: 사용자가 Blender에서 옮긴 자리 (책상 로컬. 책상을 옮긴 만큼 뺐다)
-    U = Vector((c, s, 0))  # three에서 y축 회전 -> Blender z축 회전
-    V = Vector((-s, c, 0))
-    ct = 0.0025  # 표지 두께
-    ov = 0.003  # 표지가 책장보다 나온 길이
-    o = V3(cx0, y, cz0) - U * (bw_ / 2) - V * (bd / 2)
-    books.block(o, U, V, UP, (bw_, bd, ct), mat)  # 아래 표지
-    books.block(o + UP * (bt - ct), U, V, UP, (bw_, bd, ct), mat)  # 위 표지
-    books.block(o + U * ov + V * ov + UP * ct, U, V, UP, (bw_ - 2 * ov, bd - ov - 0.002, bt - 2 * ct), "M_paper")
-    # 둥근 책등 (-V 쪽): 단면 x = V 방향, y = 위. 책 안쪽 2mm에서 시작해 바깥으로 4.5mm 둥글게 나온다 (반시계)
-    prof = [(0.002, -bt / 2), (0.002, bt / 2)]
-    prof += [(-0.0045 * math.sin(math.pi * k / 8), bt / 2 * math.cos(math.pi * k / 8)) for k in range(9)]
-    spine_path = [o + V * 0.0005 + UP * (bt / 2), o + U * bw_ + V * 0.0005 + UP * (bt / 2)]
-    books.sweep(spine_path, prof, mat, closed=True, caps=True, smooth=False, up=UP)
-    y += bt
-books_obj = finish(books, bevel=0.0012, segments=1)
+# ---------------------------------------------------------------- 작은 소품 도구
+# 소품마다 작은 좌표계(Frame)를 두고 그 안의 three 좌표로 적는다. 원점과 y축 회전(°)만 있다.
+# 그림 텍스처(아틀라스, 1024px)의 자리. scripts/build-desk-prints.mjs와 같아야 한다 (px, 왼쪽 위 원점)
+PRINT_PX = 1024
+PRINT_SPREAD_H = 726  # 펼친 면 (0, 0) ~ (1024, 726)
+PRINT_NOTES = ((16, 744), (312, 744), (608, 744))  # 포스트잇 280px 정사각형
+PRINT_NOTE_PX = 280
+PRINT_BLANK = (964, 884)  # 그림 없는 곳 (무늬 없이 칠할 면)
 
-note = geo.Part("DESK_notebook", col, desk_root, seed=161)
-# 11-23: (-0.25, 0.23, -14°)에 있을 때 맥북 왼쪽 아래에 깔려 있었다 -> (-0.45, 0.23, -4°)로 뺐고,
-# 그 뒤 사용자가 Blender에서 다시 옮겼다 (책상 중심 둘레로 -16.3° 돌리고 밀었다 -> 노트 중심과 각도로 옮겨 적음)
-NOTE_X, NOTE_Z, NOTE_ROT = -0.3522, 0.1778, -20.3191  # 책상 로컬 (책상을 옮긴 만큼 뺐다)
-c, s = math.cos(math.radians(NOTE_ROT)), math.sin(math.radians(NOTE_ROT))
-U, V = Vector((c, s, 0)), Vector((-s, c, 0))
-nw, nd, nt = 0.21, 0.148, 0.013
-o = V3(NOTE_X, 0, NOTE_Z) - U * (nw / 2) - V * (nd / 2)
-note.block(o, U, V, UP, (nw, nd, 0.0016), "M_leather")
-note.block(o + UP * (nt - 0.0016), U, V, UP, (nw, nd, 0.0016), "M_leather")
-note.block(o + U * 0.0015 + V * 0.002 + UP * 0.0016, U, V, UP, (nw - 0.003, nd - 0.004, nt - 0.0032), "M_paper")
-note.block(o, U, V, UP, (0.0025, nd, nt), "M_leather")  # 책등 쪽 표지
-# 고무줄: 오른쪽 끝 가까이 세로로 한 바퀴
-eb = o + U * (nw - 0.025)
-for yy in (-0.0006, nt):
-    note.block(eb + UP * yy - V * 0.0006, U, V, UP, (0.006, nd + 0.0012, 0.0006), "M_steel_black")
-# 가름끈: 아래로 삐져나와 책상에 눕는다
-rb = o + U * (nw * 0.55)
-note.tube([rb + UP * (nt * 0.5) + V * 0.002, rb - V * 0.012 + UP * 0.0012, rb - V * 0.045 + U * 0.006 + UP * 0.0006],
-          0.0016, "M_book_b", sides=4, caps=True, smooth=True)
-note_obj = finish(note, bevel=0.0008, segments=1)
-pen = geo.Part("DESK_pen", col, desk_root, seed=162)
-# 펜은 노트 위에 노트와 함께 놓인다. 노트 각도 -4°일 때 정한 자리를 노트 기준(U, V)으로 바꿔 둔다
-c0, s0 = math.cos(math.radians(-4)), math.sin(math.radians(-4))
-U0, V0 = Vector((c0, s0, 0)), Vector((-s0, c0, 0))
-off, pd0 = V3(-0.06, 0, 0.02), Vector((0.13, 0.05, 0))
-pen_a = V3(NOTE_X, 0.0185, NOTE_Z) + U * off.dot(U0) + V * off.dot(V0)
-pen_b = pen_a + U * pd0.dot(U0) + V * pd0.dot(V0)
-pdir = (pen_b - pen_a).normalized()
-L_PEN = (pen_b - pen_a).length
-pen.lathe([(0.0, 0.0), (0.0012, 0.0), (0.0035, 0.012), (0.0046, 0.030), (0.0048, L_PEN * 0.58),
-           (0.0053, L_PEN * 0.58 + 0.001), (0.0053, L_PEN - 0.004), (0.0045, L_PEN - 0.0005), (0.0, L_PEN)],
-          "M_steel_black", base=pen_a, axis=pdir, segments=20, sharp=(4, 5))
-# 클립: 뚜껑 위쪽에 붙은 가는 띠
-side = pdir.cross(UP).normalized()
-up_n = side.cross(pdir).normalized()
-clip0 = pen_a + pdir * (L_PEN * 0.66) + up_n * 0.0056
-clip1 = pen_a + pdir * (L_PEN - 0.010) + up_n * 0.0058
-pen.tube([clip0, clip0 + pdir * 0.004 + up_n * 0.0015, clip1 + up_n * 0.0012], 0.0009, "M_brass", sides=4,
-         caps=True)
-pen.finish(smooth=None)
+
+def atlas_uv(x_px, y_px):
+    """아틀라스 픽셀 -> Blender UV (v는 위가 1). glTF·three(flipY 없음)를 거쳐 그림이 바로 선다"""
+    return (x_px / PRINT_PX, 1.0 - y_px / PRINT_PX)
+
+
+def rot_y(x, z, th):
+    """three y축 회전 (+z가 +x 쪽으로 돈다)"""
+    c, s_ = math.cos(th), math.sin(th)
+    return x * c + z * s_, -x * s_ + z * c
+
+
+class Frame:
+    """책상 로컬 three 좌표 안의 작은 좌표계: 원점과 y축 회전(°). parent가 있으면 그 좌표계 안에 놓인다"""
+
+    def __init__(self, ox, oy, oz, deg, parent=None):
+        self.o, self.th, self.parent = (ox, oy, oz), math.radians(deg), parent
+
+    def local(self, x, y, z):
+        rx, rz = rot_y(x, z, self.th)
+        p = (self.o[0] + rx, self.o[1] + y, self.o[2] + rz)
+        return self.parent.local(*p) if self.parent else p
+
+    def p(self, x, y, z):
+        """이 좌표계의 점 -> Blender 좌표 (DESK_root 로컬)"""
+        return V3(*self.local(x, y, z))
+
+    def d(self, x, y, z):
+        """이 좌표계의 방향 -> Blender 단위 벡터"""
+        return (self.p(x, y, z) - self.p(0, 0, 0)).normalized()
+
+
+def face(part, verts, mat, want=None, uvs=None, smooth=False):
+    """면 하나. want(Blender 방향)과 법선이 반대면 뒤집는다. uvs: {꼭짓점: (u, v)}"""
+    try:
+        f = part.bm.faces.new(verts)
+    except ValueError:
+        return None
+    f.material_index = part.slot(mat)
+    f.smooth = smooth
+    f.normal_update()
+    if want is not None and f.normal.dot(want) < 0:
+        f.normal_flip()
+    if uvs is not None:
+        for loop in f.loops:
+            loop[part.uv].uv = uvs[loop.vert]
+    return f
+
+
+def sharp_ring(part, verts):
+    """이어진 꼭짓점 줄을 따라 날카로운 모서리 (매끈한 면과 평평한 벽 사이)"""
+    for a, b in zip(verts[:-1], verts[1:]):
+        e = part.bm.edges.get((a, b))
+        if e is not None:
+            e.smooth = False
+
+
+def rrect(hx, hy, r, n=4):
+    """모서리 둥근 직사각형 (반시계)"""
+    pts = []
+    for cx, cy, a0 in ((hx - r, -hy + r, -90), (hx - r, hy - r, 0), (-hx + r, hy - r, 90), (-hx + r, -hy + r, 180)):
+        for k in range(n + 1):
+            a = math.radians(a0 + 90 * k / n)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def outline_slab(part, outline, y0, y1, fr, mat, side_mat=None):
+    """평면 윤곽(이 좌표계의 (x, z))을 y0 ~ y1로 세운 판. 윗면·아랫면은 다각형 하나, UV는 미터 단위"""
+    top = [part.bm.verts.new(fr.p(x, y1, z)) for x, z in outline]
+    bot = [part.bm.verts.new(fr.p(x, y0, z)) for x, z in outline]
+    up = fr.d(0, 1, 0)
+    made = [face(part, top, mat, up), face(part, list(reversed(bot)), mat, -up)]
+    cx = sum(x for x, _ in outline) / len(outline)
+    cz = sum(z for _, z in outline) / len(outline)
+    n = len(outline)
+    for i in range(n):
+        j = (i + 1) % n
+        mx = (outline[i][0] + outline[j][0]) / 2 - cx
+        mz = (outline[i][1] + outline[j][1]) / 2 - cz
+        made.append(face(part, [top[i], top[j], bot[j], bot[i]], side_mat or mat, fr.d(mx, 0, mz)))
+    made = [f for f in made if f is not None]
+    part.regrain(made)
+    return made
+
+
+def smooth01(e0, e1, x):
+    t = min(1.0, max(0.0, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+
+
+def sticky_sheet(part, fr, size, lift, note_idx, top_mat, edge_mat="M_sticky_edge", nu=12, nv=12, t=0.0003):
+    """fr 좌표계(원점 = 메모 가운데 바닥)의 정사각형 포스트잇 한 장. 메모 좌표 (a, b): a 왼쪽->오른쪽,
+    b 붙는 띠(위, 먼 쪽)->아래(앉는 쪽), 0~1. lift(a, b): 들뜬 높이. 윗면에 아틀라스 낙서, 아랫면·옆면은 무늬 없음.
+    만든 꼭짓점들을 돌려준다 (바닥 높이를 나중에 맞출 때)"""
+    nx_, ny_ = PRINT_NOTES[note_idx]
+    inset = 4
+    top, bot, uvs = [], [], {}
+    for i in range(nu + 1):
+        rt, rb = [], []
+        for j in range(nv + 1):
+            a, b = i / nu, j / nv
+            x, z = (a - 0.5) * size, (b - 0.5) * size
+            y = lift(a, b)
+            vt = part.bm.verts.new(fr.p(x, y + t, z))
+            vb = part.bm.verts.new(fr.p(x, y, z))
+            uvs[vt] = atlas_uv(nx_ + inset + a * (PRINT_NOTE_PX - 2 * inset),
+                               ny_ + inset + b * (PRINT_NOTE_PX - 2 * inset))
+            uvs[vb] = atlas_uv(*PRINT_BLANK)
+            rt.append(vt)
+            rb.append(vb)
+        top.append(rt)
+        bot.append(rb)
+    up = fr.d(0, 1, 0)
+    for i in range(nu):
+        for j in range(nv):
+            face(part, [top[i][j], top[i + 1][j], top[i + 1][j + 1], top[i][j + 1]], top_mat, up, uvs, smooth=True)
+            face(part, [bot[i][j], bot[i][j + 1], bot[i + 1][j + 1], bot[i + 1][j]], edge_mat, -up, uvs,
+                 smooth=True)
+    # 옆면 (종이 두께). 바깥쪽 = 메모 가운데에서 멀어지는 쪽
+    center = fr.p(0, 0, 0)
+    for ring in ([(top[i][0], bot[i][0]) for i in range(nu + 1)], [(top[i][nv], bot[i][nv]) for i in range(nu + 1)],
+                 [(top[0][j], bot[0][j]) for j in range(nv + 1)], [(top[nu][j], bot[nu][j]) for j in range(nv + 1)]):
+        for (ta, ba), (tb, bb) in zip(ring[:-1], ring[1:]):
+            out = (ta.co + tb.co) / 2 - center
+            out = out - up * out.dot(up)
+            face(part, [ta, tb, bb, ba], edge_mat, out.normalized(), uvs)
+        sharp_ring(part, [p_[0] for p_ in ring])
+        sharp_ring(part, [p_[1] for p_ in ring])
+    return [v for row in top for v in row] + [v for row in bot for v in row]
+
+
+# ---------------------------------------------------------------- 데스크 패드 (펠트)
+# 맥북과 스케치북 아래에 깔아 작업하는 자리를 하나로 묶는다. 맥북(바닥 = 책상 윗면)은 패드에 2.7mm 묻히지만 보이지 않는다.
+PAD = {"x0": -0.52, "x1": 0.30, "z0": -0.16, "z1": 0.315, "t": 0.0025, "lift": 0.0002}
+PAD_TOP = PAD["lift"] + PAD["t"]
+pad = geo.Part("DESK_pad", col, desk_root, seed=171)
+outline_slab(pad, rrect((PAD["x1"] - PAD["x0"]) / 2, (PAD["z1"] - PAD["z0"]) / 2, 0.014, n=5), PAD["lift"], PAD_TOP,
+             Frame((PAD["x0"] + PAD["x1"]) / 2, 0, (PAD["z0"] + PAD["z1"]) / 2, 0), "M_felt")
+pad.finish()
+
+# ---------------------------------------------------------------- 펼친 스케치북 (B6, 검은 하드커버, 점 모눈 종이)
+# 책 좌표: 원점 = 제본선 가운데 표지 바닥, x = 오른쪽 쪽으로, z = 쪽 아래(앉는 쪽).
+# 종이 묶음 윗면은 제본선 근처에서 내려앉고(골), 조금 바깥에서 부풀었다가 바깥 가장자리로 완만하게 낮아진다.
+# 스탠드 빛이 오른쪽 쪽에 떨어진다 (밝은 종이 면이 맥북 왼쪽의 두 번째 초점).
+SK = {"x": -0.354, "z": 0.13, "rot": 6.0}
+PW, PH = 0.125, 0.176  # 한 쪽 크기 (B6. 그림 아틀라스의 쪽 비율 0.705와 같다)
+GUT = 0.0015  # 제본선에서 종이 묶음 안쪽 끝까지
+OV = 0.003  # 표지가 종이보다 나온 길이
+BT = 0.0025  # 표지 두께
+SPINE = 0.016  # 펼쳤을 때 양쪽 표지 사이 (책등 폭)
+PAGE_T = 0.0055  # 바깥 가장자리의 종이 묶음 두께 (한쪽)
+book = Frame(SK["x"], PAD_TOP + 0.0001, SK["z"], SK["rot"])
+sk = geo.Part("DESK_sketchbook", col, desk_root, seed=181)
+
+
+def page_h(u):
+    """종이 묶음 두께 (u = 0 제본선 ~ 1 바깥 가장자리)"""
+    return PAGE_T + 0.0042 * math.exp(-((u - 0.20) / 0.17) ** 2) - 0.0050 * math.exp(-((u / 0.06) ** 2))
+
+
+def page_top(x):
+    """책 좌표 x에서 종이 윗면 높이 (표지 바닥 기준)"""
+    u = min(1.0, max(0.0, (abs(x) - GUT) / PW))
+    return BT + page_h(u)
+
+
+# 표지 두 장과 책등 (천 덮은 판)
+for side in (-1, 1):
+    x_in, x_out = side * SPINE / 2, side * (GUT + PW + OV)
+    x0, x1 = min(x_in, x_out), max(x_in, x_out)
+    sk.block(book.p(x0, 0, -(PH / 2 + OV)), book.d(1, 0, 0), book.d(0, 0, 1), book.d(0, 1, 0),
+             (x1 - x0, PH + 2 * OV, BT), "M_board")
+sk.block(book.p(-SPINE / 2, 0, -(PH / 2 + OV)), book.d(1, 0, 0), book.d(0, 0, 1), book.d(0, 1, 0),
+         (SPINE, PH + 2 * OV, BT * 0.7), "M_board")
+
+# 종이 묶음: 윗면은 그림(아틀라스의 펼친 면), 옆면은 종이 단면
+NU, NV = 30, 14
+up_b = book.d(0, 1, 0)
+base_pt = book.p(0, BT, 0)
+for side in (-1, 1):
+    top = [[sk.bm.verts.new(book.p(side * (GUT + i / NU * PW), BT + page_h(i / NU), -PH / 2 + j / NV * PH))
+            for j in range(NV + 1)] for i in range(NU + 1)]
+    uvs = {}
+    for i in range(NU + 1):
+        for j in range(NV + 1):
+            u = i / NU
+            x_img = 512 * (1 - u) if side < 0 else 512 + 512 * u
+            uvs[top[i][j]] = atlas_uv(min(1022.0, max(2.0, x_img)), j / NV * PRINT_SPREAD_H)
+    for i in range(NU):
+        for j in range(NV):
+            face(sk, [top[i][j], top[i + 1][j], top[i + 1][j + 1], top[i][j + 1]], "M_sketch", up_b, uvs, smooth=True)
+    walls = []
+    for ring, want in (([top[NU][j] for j in range(NV + 1)], book.d(side, 0, 0)),
+                       ([top[i][0] for i in range(NU + 1)], book.d(0, 0, -1)),
+                       ([top[i][NV] for i in range(NU + 1)], book.d(0, 0, 1)),
+                       ([top[0][j] for j in range(NV + 1)], book.d(-side, 0, 0))):
+        low = [sk.bm.verts.new(v.co - up_b * (v.co - base_pt).dot(up_b)) for v in ring]
+        for k in range(len(ring) - 1):
+            f = face(sk, [ring[k], ring[k + 1], low[k + 1], low[k]], "M_paper", want)
+            if f:
+                walls.append(f)
+        sharp_ring(sk, ring)
+    sk.regrain(walls)
+
+# 고무줄: 뒤표지(오른쪽) 바깥 가장자리 옆에 느슨하게 놓인다. 양 끝은 표지 모서리 안으로 들어간다
+xe = GUT + PW + OV
+zt = PH / 2 - 0.002
+sk.tube([book.p(xe - 0.003, BT * 0.5, -zt), book.p(xe + 0.002, 0.0016, -zt + 0.008), book.p(xe + 0.004, 0.0016, -zt * 0.45),
+         book.p(xe + 0.005, 0.0016, 0.01), book.p(xe + 0.004, 0.0016, zt * 0.6), book.p(xe + 0.002, 0.0016, zt - 0.008),
+         book.p(xe - 0.003, BT * 0.5, zt)], 0.0016, "M_cloth_cord", sides=8, caps=True)
+# 가름끈: 제본선 골을 따라 내려와 아래 가장자리를 넘어 패드 위에 눕는다
+gy = BT + page_h(0) + 0.0003
+hz = PH / 2
+sk.sweep([book.p(0.0, gy, -hz + 0.013), book.p(0.0005, gy, -0.02), book.p(0.0008, gy, 0.04), book.p(0.001, gy, hz - 0.004),
+          book.p(0.002, gy - 0.001, hz + 0.003), book.p(0.004, 0.0009, hz + 0.012), book.p(0.010, 0.0004, hz + 0.025),
+          book.p(0.019, 0.0004, hz + 0.036), book.p(0.026, 0.0004, hz + 0.041)],
+         [(-0.0018, -0.0002), (0.0018, -0.0002), (0.0018, 0.0002), (-0.0018, 0.0002)], "M_book_b",
+         up=Vector((0, 0, 1)), smooth=False)
+
+# 왼쪽 쪽에 붙여 둔 노랑 포스트잇: 붙는 띠(위)는 종이에 붙고 아래쪽 절반이 들떠 있다.
+# 바닥은 종이 윗면을 따라야 해서, 만든 뒤 꼭짓점마다 그 자리의 종이 높이만큼 올린다 (책 좌표 x로 계산)
+note_vs = sticky_sheet(sk, Frame(-0.070, 0, -0.034, -8, parent=book), 0.076,
+                       lambda a, b: 0.0055 * smooth01(0.40, 1.0, b) ** 1.6 * (0.9 + 0.2 * a), 1, "M_sticky_y")
+ax_b = book.d(1, 0, 0)
+o_b = book.p(0, 0, 0)
+for v in note_vs:
+    v.co += up_b * (page_top((v.co - o_b).dot(ax_b)) + 0.0002)
+
+# 쓰던 연필 (초록 칠, 황동 꼭지, 지우개, 13.7cm): 오른쪽 쪽 안에 비스듬히, 깎은 끝이 머리 쪽 바깥 모서리를 본다.
+# 육각 몸통의 평평한 면이 종이에 닿고, 깎은 끝은 종이에서 조금 떠 있다 (실제 연필처럼)
+APO = 0.0036  # 육각 마주 보는 면 사이의 절반
+R_HEX = APO / math.cos(math.radians(30))
+L_TIP, L_WOOD, L_BODY, L_FER, L_ERA = 0.0045, 0.019, 0.095, 0.011, 0.0082
+L_ALL = L_TIP + L_WOOD + L_BODY + L_FER + L_ERA
+tx, tz = 0.095, -0.055
+d2 = Vector((0.015 - tx, 0.060 - tz)).normalized()
+ex, ez = tx + d2.x * L_ALL, tz + d2.y * L_ALL
+R_AX = 0.0039  # 축 높이 = 종이 + 황동 꼭지 반지름
+tip3 = book.p(tx, page_top(tx) + R_AX + 0.0004, tz)
+end3 = book.p(ex, page_top(ex) + R_AX + 0.0004, ez)
+pax = (end3 - tip3).normalized()
+
+
+def along(s_):
+    return tip3 + pax * s_
+
+
+sk.cone(along(0.0), pax, 0.0003, 0.0011, L_TIP, "M_graphite", segments=12, smooth=True)
+sk.cone(along(L_TIP), pax, 0.0011, APO, L_WOOD, "M_pencil_wood", segments=12, smooth=True)
+s0 = L_TIP + L_WOOD
+sk.sweep([along(s0), along(s0 + L_BODY)],
+         [(R_HEX * math.cos(math.radians(60 * k)), R_HEX * math.sin(math.radians(60 * k))) for k in range(6)],
+         "M_pencil", up=Vector((0, 0, 1)), smooth=False)
+s1 = s0 + L_BODY
+sk.cone(along(s1), pax, 0.0039, 0.0039, L_FER, "M_brass", segments=20, smooth=True)
+for k in (0.0025, 0.0085):
+    sk.cone(along(s1 + k), pax, 0.00405, 0.00405, 0.0011, "M_brass", segments=20, smooth=True)
+sk.lathe([(0.0, 0.0), (0.0034, 0.0), (0.0034, 0.0055), (0.0031, 0.0072), (0.0018, 0.0081), (0.0, 0.0082)], "M_eraser",
+         base=along(s1 + L_FER), axis=pax, segments=20, sharp=(1,))
+sk.finish()
+
+# ---------------------------------------------------------------- 포스트잇 묶음 (노랑, 맥북 왼쪽 앞) + 분홍 한 장 (맥북 오른쪽 앞)
+st = geo.Part("DESK_sticky", col, desk_root, seed=191)
+NOTE = 0.076
+STACK_H = 0.0105
+fr_stack = Frame(-0.12, PAD_TOP + 0.0001, 0.255, -14)
+outline_slab(st, [(x, z) for x, z in rrect(NOTE / 2, NOTE / 2, 0.0015, n=2)], 0.0, STACK_H, fr_stack, "M_sticky_edge")
+# 맨 위 한 장: 아래 가장자리가 살짝 들려 있다 (방금 쓴 듯)
+sticky_sheet(st, Frame(0, STACK_H, 0, 0, parent=fr_stack), NOTE,
+             lambda a, b: 0.0032 * smooth01(0.55, 1.0, b) ** 1.5, 0, "M_sticky_y")
+# 분홍: 패드 위에 떨어져 있고 오른쪽 아래 모서리가 들떴다
+sticky_sheet(st, Frame(0.20, PAD_TOP + 0.0001, 0.258, 16), NOTE,
+             lambda a, b: 0.0060 * max(0.0, (a + b - 1.15) / 0.85) ** 2, 2, "M_sticky_p", "M_sticky_p_edge")
+st.finish()
+
+# ---------------------------------------------------------------- 헤드폰과 거치대 (맥북 오른쪽 뒤)
+# 거치대: 호두나무 받침, 황동 기둥, 위에 휜 호두나무 안장. 헤드폰: 모래색 몸통, 같은 색 가죽 쿠션, 스테인리스 슬라이더.
+# 헤드폰 면(머리띠와 두 컵)이 카메라를 거의 마주 봐서 Ω 실루엣이 된다. 거치대 좌표: x' = 두 컵을 잇는 방향, y 위
+hp = geo.Part("DESK_headphones", col, desk_root, seed=201)
+fs = Frame(0.385, 0, -0.17, -15)
+HP_UP = 0.027  # 11-25: 거치대를 2.7cm 높였다. 앞의 머그 윗면이 컵 아래 선에 맞닿아 보이지 않게
+zN = fs.d(0, 0, 1)  # 헤드폰 면의 법선 (쓸기 단면의 기준)
+lathe_y(hp, [(0.0, 0.0), (0.058, 0.0), (0.0585, 0.002), (0.0585, 0.009), (0.0555, 0.013), (0.012, 0.013),
+             (0.0, 0.013)], "M_walnut", fs.p(0, 0, 0), segments=64, sharp=(1, 3))
+hp.cone(fs.p(0, 0.012, 0), fs.d(0, 1, 0), 0.0095, 0.0085, 0.006, "M_brass", segments=24, smooth=True)
+hp.cone(fs.p(0, 0.013, 0), fs.d(0, 1, 0), 0.0055, 0.0055, 0.207 + HP_UP, "M_brass", segments=20, smooth=True)
+CY = 0.135 + HP_UP  # 머리띠·안장 원호의 중심 높이
+
+
+def arc(radius, deg0, deg1, n):
+    """헤드폰 면의 원호 (거치대 좌표). 각도는 위(+y)에서부터, +는 오른쪽"""
+    return [fs.p(radius * math.sin(math.radians(a)), CY + radius * math.cos(math.radians(a)), 0)
+            for a in (deg0 + (deg1 - deg0) * k / n for k in range(n + 1))]
+
+
+hp.sweep(arc(0.088, -24, 24, 12), rrect(0.005, 0.023, 0.003), "M_walnut", up=zN, smooth=True)  # 안장
+hp.sweep(arc(0.09725, -52, 52, 26), rrect(0.00375, 0.013, 0.0032), "M_hp_pad", up=zN, smooth=True)  # 머리띠 쿠션
+hp.sweep(arc(0.10525, -80, 80, 40), rrect(0.00375, 0.016, 0.0030), "M_hp_shell", up=zN, smooth=True)  # 머리띠
+CUP_Y, CUP_X, OVAL = 0.078 + HP_UP, 0.090, 1.216
+for s_ in (-1, 1):
+    # 슬라이더와 축
+    hp.sweep([fs.p(s_ * 0.1035, 0.158 + HP_UP, 0), fs.p(s_ * 0.1035, 0.121 + HP_UP, 0)],
+             rrect(0.0015, 0.0065, 0.0006, n=2), "M_stainless", up=zN, smooth=False)
+    hp.cone(fs.p(s_ * 0.1035, 0.1215 + HP_UP, -0.009), zN, 0.0042, 0.0042, 0.018, "M_stainless", segments=16,
+            smooth=True)
+    base = fs.p(s_ * CUP_X, CUP_Y, 0)
+    axis = fs.d(s_, 0, 0)
+    made = []
+    # 바깥 껍데기 (둥근 덮개)
+    r1, _ = hp.lathe([(0.0372, 0.0), (0.0380, 0.004), (0.0376, 0.010), (0.0350, 0.016), (0.0290, 0.0205),
+                      (0.0190, 0.0228), (0.0, 0.0235)], "M_hp_shell", base=base, axis=axis, segments=48, sharp=(0,))
+    # 이음 고리
+    r2, _ = hp.lathe([(0.0366, -0.0004), (0.0383, -0.0004), (0.0383, 0.0012), (0.0366, 0.0012), (0.0366, -0.0004)],
+                     "M_stainless", base=base, axis=axis, segments=48, sharp=(0, 1, 2, 3))
+    # 귀 쿠션 (안쪽을 본다): 가운데 천, 구멍 벽, 부푼 쿠션, 껍데기와 만나는 면
+    r3, f3 = hp.lathe([(0.0, -0.016), (0.016, -0.016), (0.0165, -0.0195), (0.020, -0.0225), (0.027, -0.0235),
+                       (0.034, -0.0215), (0.0385, -0.016), (0.0392, -0.008), (0.0378, -0.002), (0.0370, 0.0),
+                       (0.0, 0.0)], "M_hp_pad", base=base, axis=axis, segments=48,
+                      mats=["M_hp_cloth"] + ["M_hp_pad"] * 9, sharp=(1, 9))
+    bmesh.ops.recalc_face_normals(hp.bm, faces=f3)
+    verts = [v for r in (r1, r2, r3) for ring in r for v in ring]
+    m = Matrix.Translation(base) @ Matrix.Diagonal((1.0, 1.0, OVAL, 1.0)) @ Matrix.Translation(-base)
+    bmesh.ops.transform(hp.bm, matrix=m, verts=verts)
+hp.finish()
+
+# 맥북(앱 모델) 자리와 겹치는 소품이 없는지 본다 (책상 로컬 x, z 상자). 맥북 바닥 앞 가장자리와 소품 사이 여유도 적는다
+MAC_BOX = (-0.209, 0.247, -0.137, 0.191)
+for o in col.objects:
+    if o.type != "MESH" or not o.name.startswith("DESK_") or o.name in ("DESK_desk", "DESK_pull", "DESK_pad"):
+        continue
+    if o.parent is not desk_root:
+        continue
+    hit = 0
+    for v in o.data.vertices:
+        x, z = v.co.x, -v.co.y
+        if v.co.z > 0.0005 and MAC_BOX[0] < x < MAC_BOX[1] and MAC_BOX[2] < z < MAC_BOX[3]:
+            hit += 1
+    if hit:
+        print("WARNING overlaps mac box:", o.name, hit, "verts")
 
 # 조명 자리 (Blender 확인용 조명을 옮긴다)
 lamp_light = lib.bpy.data.objects.get("LAMP_pendant")

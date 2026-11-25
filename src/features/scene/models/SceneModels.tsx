@@ -10,7 +10,7 @@ import { useSceneGLTF } from "./useSceneGLTF";
 // Blender에서 만든 장면(art/scripts). GLB 노드는 월드 좌표로 나오므로 원점에 그대로 둔다.
 //   pavilion: 데크, 기둥·보·트러스, 서까래, 천장, 징크 지붕(PAV_roof), 계단 돌, 철물
 //   vines: 덩굴 줄기와 잎 (잎은 양면 재질)
-//   desk: 책상, 의자, 스탠드, 펜던트, 머그, 책, 노트, 라운지 의자와 협탁
+//   desk: 책상, 의자, 스탠드, 펜던트, 머그, 데스크 패드, 스케치북·연필, 포스트잇, 헤드폰과 거치대, 라운지 의자와 협탁
 //   outdoor: 디딤돌, 정원등, 벤치, 우산, 장작
 // 재질(M_*)은 materials.ts에서 Lambert·Phong + 스캔 텍스처로 바꾼다 (PBR은 쓰지 않는다).
 // 발광 재질(이름이 E_로 시작)은 조명 계산이 없는 MeshBasicMaterial로 바꾸고,
