@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { DEFAULT_VOL, useAudio, useSoundVol } from "@/shared/stores";
-import { useLab } from "@/features/lab/store";
 
 // 홈 소리 아이콘 (11-26): 가는 둥근 막대 6개. 소리를 분석하지 않고 무작위로 움직인다.
 // (노래가 잔잔해 분석해서 움직이면 쉬는 구간이 많고 어색했다.)
@@ -13,7 +12,6 @@ import { useLab } from "@/features/lab/store";
 //  3) 스프링: 숨과 빗방울을 이어 붙인다. 목표로 곧장 가지 않고 가속·감속하며 살짝 넘쳤다 돌아온다
 // 음소거(또는 두 음량 모두 0)하면 왼쪽부터 차례로 점으로 가라앉고 멈춘다. 다시 켜면 차례로 일어난다.
 // 동작 줄이기(prefers-reduced-motion)에서는 서로 다른 높이로 멈춘 막대를 보여 준다.
-// 조절값(숨 높이·속도, 빗방울 빈도·세기, 번짐, 스프링)은 실험실 store의 soundBars에서 매 프레임 읽는다 (?lab "홈 소리 아이콘").
 // 색은 글자색을 따른다 (부모의 hover:text-white가 그대로 먹는다).
 
 const N = 6;
@@ -23,6 +21,15 @@ const BASE = 0.1; // 숨의 바닥 높이 (0~1)
 const STAGGER = 0.04; // 음소거·켜기 때 막대 사이 지연 (초)
 const SPREAD_DELAY = 0.07; // 빗방울이 옆 막대로 번지는 지연 (초, 한 칸마다)
 const STATIC = [0.3, 0.6, 0.4, 0.8, 0.35, 0.5]; // 동작 줄이기일 때 높이
+// 움직임 (11-26 실험실에서 맞춘 값. 처음: 숨 높이 0.25 · 빠르기 1 · 빈도 0.7 · 세기 0.6 · 번짐 0.4)
+const BREATH = 0.5; // 숨 높이 (0~1). 바닥 위로 이만큼 느리게 오르내린다. 음악 음량에 비례
+const BREATH_SPEED = 1.3; // 숨 빠르기 배율 (1 = 3~6초에 한 번)
+const DROP_RATE = 2.5; // 빗방울 빈도 (초당). 빗소리 음량에 비례
+const DROP_POWER = 0.5; // 빗방울 세기: 맞은 막대가 더 튀는 높이 (0~1)
+const SPREAD = 0.3; // 옆으로 번짐: 한 칸 옆 막대가 받는 비율 (두 칸 옆은 그 제곱)
+const STIFF = 30; // 스프링 세기. 낮을수록 느긋하고 부드럽다
+const DAMP = 2 * Math.sqrt(STIFF) * 0.72; // 임계 감쇠보다 조금 작게 → 살짝 넘쳤다 돌아온다
+const OMEGA = Math.sqrt(STIFF);
 
 interface Bar {
   h: number; // 높이 0~1
@@ -82,7 +89,6 @@ export default function SoundBars() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      const { breath, breathSpeed, dropRate, dropPower, spread, stiff } = useLab.getState().soundBars;
       const { music, rain } = useSoundVol.getState();
       const active = useAudio.getState().audioActive;
       // 기본 음량에서 1. 슬라이더로 올리면 조금 더(최대 1.3배), 내리면 그만큼 줄어든다
@@ -93,21 +99,19 @@ export default function SoundBars() {
         onTarget = playing;
         onChangedAt = t;
       }
-      const damp = 2 * Math.sqrt(stiff) * 0.72; // 임계 감쇠보다 조금 작게 → 살짝 넘쳤다 돌아온다
-      const omega = Math.sqrt(stiff);
       const still = reduced.matches;
 
       // 2) 빗방울: 다음 방울까지 지수 분포 간격 (평균 1 / 빈도)
-      const rate = dropRate * rainF * playing;
+      const rate = DROP_RATE * rainF * playing;
       if (!still && rate > 0) {
         if (nextDrop === 0) nextDrop = t + -Math.log(1 - Math.random()) / rate;
         if (t >= nextDrop) {
           const j = Math.floor(Math.random() * N);
-          const power = dropPower * rand(0.7, 1.15);
+          const power = DROP_POWER * rand(0.7, 1.15);
           for (let d = -2; d <= 2; d++) {
             const k = j + d;
             if (k < 0 || k >= N) continue;
-            kicks.push({ bar: k, at: t + Math.abs(d) * SPREAD_DELAY, power: power * spread ** Math.abs(d) });
+            kicks.push({ bar: k, at: t + Math.abs(d) * SPREAD_DELAY, power: power * SPREAD ** Math.abs(d) });
           }
           nextDrop = t + -Math.log(1 - Math.random()) / rate;
         }
@@ -115,7 +119,7 @@ export default function SoundBars() {
       kicks = kicks.filter((k) => {
         if (t < k.at) return true;
         // 속도를 한 번에 더한다. 이 감쇠(임계의 0.72배)에서 꼭대기는 v / ω의 약 0.45배라, 2.2를 곱하면 꼭대기가 power만큼 높아진다
-        bars[k.bar].v += k.power * omega * 2.2;
+        bars[k.bar].v += k.power * OMEGA * 2.2;
         return false;
       });
 
@@ -127,11 +131,11 @@ export default function SoundBars() {
 
       for (let i = 0; i < N; i++) {
         const b = bars[i];
-        // 1) 숨: 두 물결을 0~1로 섞어 바닥(BASE) 위로 breath만큼
-        const wave = 0.5 + 0.5 * (0.6 * Math.sin(Math.PI * 2 * b.f1 * breathSpeed * t + b.p1) + 0.4 * Math.sin(Math.PI * 2 * b.f2 * breathSpeed * t + b.p2));
-        const target = still ? STATIC[i] : BASE + breath * musicF * wave;
+        // 1) 숨: 두 물결을 0~1로 섞어 바닥(BASE) 위로 BREATH만큼
+        const wave = 0.5 + 0.5 * (0.6 * Math.sin(Math.PI * 2 * b.f1 * BREATH_SPEED * t + b.p1) + 0.4 * Math.sin(Math.PI * 2 * b.f2 * BREATH_SPEED * t + b.p2));
+        const target = still ? STATIC[i] : BASE + BREATH * musicF * wave;
         // 3) 스프링
-        b.v += ((target - b.h) * stiff - b.v * damp) * dt;
+        b.v += ((target - b.h) * STIFF - b.v * DAMP) * dt;
         b.h = Math.min(1.1, Math.max(0, b.h + b.v * dt));
         // 켜짐: 바뀐 뒤 막대마다 차례로 (왼쪽부터)
         const due = t - onChangedAt >= i * STAGGER ? onTarget : 1 - onTarget;

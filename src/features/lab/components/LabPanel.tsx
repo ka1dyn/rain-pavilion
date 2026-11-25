@@ -55,15 +55,6 @@ export default function LabPanel() {
         options: { "아래로 (다시 잠긴다)": "down", "위로 (빠져나간다)": "up" },
       },
     }),
-    // 홈 하단 소리 아이콘 막대 (overlay/components/sound/SoundBars.tsx, store.ts의 SoundBarsLab)
-    "홈 소리 아이콘": folder({
-      "숨 높이": { value: 0.5, min: 0, max: 0.6, step: 0.01 },
-      "숨 빠르기": { value: 1.3, min: 0.2, max: 3, step: 0.05 },
-      "빗방울 빈도 (초당)": { value: 2.5, min: 0, max: 3, step: 0.05 },
-      "빗방울 세기": { value: 0.5, min: 0, max: 1, step: 0.01 },
-      "옆으로 번짐": { value: 0.3, min: 0, max: 0.9, step: 0.01 },
-      "스프링 세기 (낮을수록 부드럽게)": { value: 30, min: 6, max: 100, step: 1 },
-    }),
     모델: folder({
       "정자 (+물튀김)": true,
       덩굴: true,
@@ -374,14 +365,6 @@ export default function LabPanel() {
       titleFont: v.글꼴 as TitleFont,
       titleUpper: v["대문자 (높이 맞추기)"],
       homeTitleFont: v["홈 제목 글꼴"] as HomeTitleFont,
-      soundBars: {
-        breath: v["숨 높이"],
-        breathSpeed: v["숨 빠르기"],
-        dropRate: v["빗방울 빈도 (초당)"],
-        dropPower: v["빗방울 세기"],
-        spread: v["옆으로 번짐"],
-        stiff: v["스프링 세기 (낮을수록 부드럽게)"],
-      },
       titleColor: v["색 프리셋"] === "custom" ? v["제목 색"] : v["색 프리셋"],
       titleTexture: v["돌 질감"],
       titleExit: v["사라지는 방향"] as TitleExit,
