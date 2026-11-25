@@ -1,4 +1,6 @@
-import type { ThreeEvent } from "@react-three/fiber";
+import { useEffect } from "react";
+import * as THREE from "three";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { OverlayTypes, useOverlay } from "@/shared/stores";
 import useCameraAnim from "@/shared/hooks/useCameraAnim";
 import { homeMotion } from "@/shared/utils/homeMotion";
@@ -21,6 +23,20 @@ const clickable = () => {
 export default function Mac() {
   const { toScreen } = useCameraAnim();
   const { scene } = useSceneGLTF("/models/macbook/macbook_fix.glb");
+  const gl = useThree((s) => s.gl);
+
+  // 키보드 그림(1024px)은 홈 카메라가 낮은 각도(약 10°)로 비스듬히 본다. 비등방 필터가 없으면(GLTF 기본 1)
+  // 세로로 눌린 만큼 작은 밉맵을 골라 글자까지 뭉개진다. 그래픽카드 최대값(보통 16)으로 올린다 (텍스처 한 장이라 비용이 거의 없다)
+  useEffect(() => {
+    const max = gl.capabilities.getMaxAnisotropy();
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.map && m.map.anisotropy !== max) {
+        m.map.anisotropy = max;
+        m.map.needsUpdate = true;
+      }
+    });
+  }, [scene, gl]);
 
   const onOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
