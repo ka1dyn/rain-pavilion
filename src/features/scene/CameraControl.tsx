@@ -14,10 +14,9 @@ import { homeFov, homePose, isCameraMoving, overviewPose } from "@/shared/hooks/
 import { applyViewShift, homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { homeMotion } from "@/shared/utils/homeMotion";
 
-// 홈 화면 움직임 크기: 마우스 시차(m), 호버 다가가기(화면까지 거리 비율), 호버 시야 넓히기(시야 이동을 푸는 비율)
+// 홈 화면 움직임 크기: 마우스 시차(m), 호버 다가가기(화면까지 거리 비율)
 const HOME_PARALLAX = { x: 0.05, y: 0.025 };
 const HOME_FOCUS = 0.07;
-const HOME_OPEN = 0.45;
 
 export default function CameraControl() {
   const { size } = useThree(); // 현재 캔버스 크기를 가져옵니다.
@@ -162,7 +161,6 @@ export default function CameraControl() {
     c.x = THREE.MathUtils.damp(c.x, still ? 0 : m.pointer.x, 2.5, delta);
     c.y = THREE.MathUtils.damp(c.y, still ? 0 : m.pointer.y, 2.5, delta);
     c.focus = THREE.MathUtils.damp(c.focus, m.focus, 3, delta);
-    c.open = THREE.MathUtils.damp(c.open, m.open, 3, delta);
 
     const overlay = useOverlay.getState();
     if (overlay.type === OverlayTypes.HOME && overlay.active && !isCameraMoving()) {
@@ -179,8 +177,8 @@ export default function CameraControl() {
         .addScaledVector(v.up, HOME_PARALLAX.y * c.y);
       camera.lookAt(target.x, target.y, target.z);
       const aspect = size.width / size.height;
-      viewShift.value = homeShift(aspect) * (1 - HOME_OPEN * c.open);
-      viewShift.y = homeShiftY(aspect) * (1 - HOME_OPEN * c.open);
+      viewShift.value = homeShift(aspect);
+      viewShift.y = homeShiftY(aspect);
     }
 
     applyViewShift(camera, size.width, size.height);

@@ -57,11 +57,13 @@ export default function HomeOverlay({
     return () => window.removeEventListener("keydown", onKey);
   }, [about]);
 
-  const hover = (key: "focus" | "open") => ({
-    onPointerEnter: () => (homeMotion[key] = 1),
-    onPointerLeave: () => (homeMotion[key] = 0),
-    onFocus: () => (homeMotion[key] = 1),
-    onBlur: () => (homeMotion[key] = 0),
+  // Projects·View projects에 올리면 카메라가 맥북 쪽으로 조금 다가간다 (homeMotion.focus).
+  // 11-26: Explore에 올리면 시야가 넓어지던 움직임(open)은 뺐다. 카메라 반응은 Projects에만 둔다
+  const hover = () => ({
+    onPointerEnter: () => (homeMotion.focus = 1),
+    onPointerLeave: () => (homeMotion.focus = 0),
+    onFocus: () => (homeMotion.focus = 1),
+    onBlur: () => (homeMotion.focus = 0),
   });
 
   return (
@@ -118,14 +120,13 @@ export default function HomeOverlay({
           <button
             className="home-link pointer-events-auto cursor-pointer hover:text-white"
             onClick={leave(onProjects)}
-            {...hover("focus")}
+            {...hover()}
           >
             Projects
           </button>
           <button
             className="home-link pointer-events-auto cursor-pointer hover:text-white"
             onClick={leave(onExplore)}
-            {...hover("open")}
           >
             Explore
           </button>
@@ -178,14 +179,13 @@ export default function HomeOverlay({
             <button
               className="pointer-events-auto cursor-pointer rounded-full bg-[#f2f0ec] px-7 py-3.5 text-[15px] font-medium text-[#111] transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-white"
               onClick={leave(onProjects)}
-              {...hover("focus")}
+              {...hover()}
             >
               {HOME_COPY.primary} <span aria-hidden>↘</span>
             </button>
             <button
               className="home-link pointer-events-auto cursor-pointer text-[15px] text-[#d4d4d4] hover:text-white"
               onClick={leave(onExplore)}
-              {...hover("open")}
             >
               {HOME_COPY.secondary} <span aria-hidden>→</span>
             </button>
