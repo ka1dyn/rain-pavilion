@@ -153,7 +153,18 @@ export interface SceneLab {
 // 오프닝 제목 퇴장 방향 (intro/OpeningTitle.tsx). 둘 다 아래에서 솟는다
 export type TitleExit = "down" | "up";
 // 오프닝 제목 글꼴 (intro/constants.ts의 TITLE_FONTS)
-export type TitleFont = "pretendard" | "leagueGothic" | "antonio" | "bebas" | "sixCaps" | "anton";
+export type TitleFont = "pretendard" | "leagueGothic" | "antonio" | "bebas" | "sixCaps" | "anton" | "instrumentSerif";
+// 홈 제목 글꼴 (overlay/HomeOverlay.tsx): serif = Instrument Serif 이탤릭, display = Bebas Neue 대문자
+export type HomeTitleFont = "serif" | "display";
+// 홈 소리 아이콘 막대의 움직임 (overlay/components/sound/SoundBars.tsx가 매 프레임 읽는다)
+export interface SoundBarsLab {
+  breath: number; // 숨 높이 (0~1). 바닥 위로 이만큼 느리게 오르내린다. 음악 음량에 비례
+  breathSpeed: number; // 숨 빠르기 배율 (1 = 3~6초에 한 번)
+  dropRate: number; // 빗방울 빈도 (초당). 빗소리 음량에 비례
+  dropPower: number; // 빗방울 세기: 맞은 막대가 더 튀는 높이 (0~1)
+  spread: number; // 옆으로 번짐: 한 칸 옆 막대가 받는 비율 (두 칸 옆은 그 제곱)
+  stiff: number; // 스프링 세기. 낮을수록 느긋하고 부드럽다
+}
 
 export interface LabState {
   pause: boolean; // 캔버스가 완전히 가려진 동안(시작 화면, dive) 렌더 루프를 멈춘다
@@ -173,6 +184,8 @@ export interface LabState {
   titleExit: TitleExit; // 사라지는 방향
   titlePreview: boolean; // 실험실: 시네마틱이 아니어도 제목을 화면 가운데 계속 띄운다
   titlePlay: number; // 실험실: 0이 아니면 제목 등장·퇴장을 한 번 재생하는 중 (버튼을 누를 때마다 새 값)
+  homeTitleFont: HomeTitleFont; // 홈 제목·About 제목 글꼴
+  soundBars: SoundBarsLab; // 홈 소리 아이콘 막대
   models: Record<ModelKey, boolean>;
   screen: ScreenLab;
   scene: SceneLab;
@@ -203,6 +216,18 @@ export const useLab = create<LabState>(() => ({
   titleExit: "down",
   titlePreview: false,
   titlePlay: 0,
+  homeTitleFont: "serif", // 11-26 테스트: Instrument Serif 이탤릭 (이전: Bebas Neue 대문자)
+  // 11-26: 숨 쉬는 수면 위로 떨어지는 빗방울 (무작위). 실험실에서 맞춘 값
+  //   (처음 값: 숨 높이 0.25 · 빠르기 1 · 빈도 0.7 · 세기 0.6 · 번짐 0.4)
+  soundBars: {
+    breath: 0.5,
+    breathSpeed: 1.3,
+    dropRate: 2.5,
+    dropPower: 0.5,
+    spread: 0.3,
+    stiff: 30,
+  },
+
   environment: false, // 환경맵(Lightformer). 켜면 약 +106mW (20 조명과 재질 전력 측정)
   models: {
     pavilion: true,

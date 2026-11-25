@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/shared/utils";
 import { homeMotion, resetHomeMotion } from "@/shared/utils/homeMotion";
+import { useLab } from "@/features/lab/store";
 import { ABOUT_COPY, HOME_COPY } from "../content";
-import RightNav from "./RightNav";
-import PopupMenu from "./PopupMenu";
+import SoundControl from "./sound/SoundControl";
 import LocalClock from "./LocalClock";
 
 // 홈(첫 화면): 3D 책상이 화면 아래쪽 가운데에 한 덩어리로 놓이고(카메라 store.scene.home*),
@@ -18,6 +18,19 @@ interface HomeOverlayProps {
   onExplore: () => void;
 }
 
+// 제목 글꼴: serif = Instrument Serif 이탤릭 (11-26 테스트), display = 오프닝과 같은 Bebas Neue 대문자.
+// 실험실(?lab) "오프닝 제목 > 홈 제목 글꼴"에서 바꿔 본다 (기본값은 lab/store.ts의 homeTitleFont). 홈 제목(h1)과 About 제목(h2)이 같이 바뀐다.
+const TITLE_FONTS = {
+  serif: {
+    h1: "font-serif italic text-[clamp(64px,7.4vw,140px)] leading-[0.95] tracking-[-0.01em]",
+    h2: "font-serif italic text-[clamp(54px,5.4vw,104px)] leading-[0.95] tracking-[-0.01em]",
+  },
+  display: {
+    h1: "font-display uppercase text-[clamp(56px,6.2vw,118px)] leading-[0.92] tracking-[0.01em]",
+    h2: "font-display uppercase text-[clamp(48px,4.6vw,88px)] leading-[0.92] tracking-[0.01em]",
+  },
+};
+
 // 등장 순서 (--i)
 const order = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
@@ -26,15 +39,14 @@ export default function HomeOverlay({
   onProjects,
   onExplore,
 }: HomeOverlayProps) {
+  const titleFont = TITLE_FONTS[useLab((s) => s.homeTitleFont)];
   const [about, setAbout] = useState(false);
-  const [sound, setSound] = useState(false);
   const visible = phase === "in";
 
   // 화면을 떠나면 열려 있던 About·소리 패널을 닫는다 (다시 오면 처음 모습)
   const leave = (go: () => void) => () => {
     resetHomeMotion();
     setAbout(false);
-    setSound(false);
     go();
   };
 
@@ -62,6 +74,9 @@ export default function HomeOverlay({
       <div className="home-scrim absolute inset-x-0 top-0 h-[52%] bg-[linear-gradient(180deg,rgba(4,5,9,0.72)_0%,rgba(4,5,9,0.42)_45%,rgba(4,5,9,0)_100%)]" />
       {/* 아래: 하단 줄 뒤. 휴대폰에서는 설명·버튼도 아래에 있어서 더 높고 진하게 */}
       <div className="home-scrim absolute inset-x-0 bottom-0 h-[44%] bg-[linear-gradient(0deg,rgba(4,5,9,0.88)_0%,rgba(4,5,9,0.6)_45%,rgba(4,5,9,0)_100%)] md:h-40 md:bg-[linear-gradient(0deg,rgba(4,5,9,0.6),rgba(4,5,9,0))]" />
+      {/* 하단 왼쪽(시간·소리 아이콘)은 밝은 잔디 잎 위라 회색 글자가 묻힌다. 그 자리만 둥글게 한 번 더 가라앉힌다 (넓은 화면).
+          휴대폰은 위의 아래 어둠이 이미 진해서 필요 없다 */}
+      <div className="home-scrim absolute bottom-0 left-0 hidden h-56 w-[30rem] bg-[radial-gradient(ellipse_at_bottom_left,rgba(4,5,9,0.72)_0%,rgba(4,5,9,0.45)_38%,rgba(4,5,9,0)_70%)] md:block" />
 
       {/* 상단 네비 */}
       <header className="absolute inset-x-0 top-0 flex items-center justify-between px-6 pt-7 md:px-10">
@@ -69,46 +84,41 @@ export default function HomeOverlay({
           className="home-reveal flex items-baseline gap-1.5"
           style={order(0)}
         >
-          {/* 세리프에서는 "1"이 "l"처럼 보여서 이름은 산세리프로 쓴다 */}
+          {/* 이름과 단어는 같은 Pretendard로 맞춘다 (세리프에서는 "1"이 "l"처럼 보인다). 굵기와 색으로만 나눈다 */}
           <span className="text-[19px] font-semibold leading-none tracking-tight">
             {HOME_COPY.brand.name}
           </span>
-          <span className="font-serif text-[22px] italic leading-none text-[#b5b5b5]">
+          <span className="text-[19px] leading-none tracking-tight text-[#b5b5b5]">
             {HOME_COPY.brand.word}
           </span>
         </div>
 
-        <div className="flex items-center gap-8 md:gap-12">
-          <nav
-            className="home-reveal hidden items-center gap-8 text-[15px] text-[#c9c9c9] sm:flex"
-            style={order(1)}
+        <nav
+          className="home-reveal hidden items-center gap-8 text-[15px] text-[#c9c9c9] sm:flex"
+          style={order(1)}
+        >
+          <button
+            className="home-link pointer-events-auto cursor-pointer hover:text-white"
+            onClick={leave(onProjects)}
+            {...hover("focus")}
           >
-            <button
-              className="home-link pointer-events-auto cursor-pointer hover:text-white"
-              onClick={leave(onProjects)}
-              {...hover("focus")}
-            >
-              Projects
-            </button>
-            <button
-              className="home-link pointer-events-auto cursor-pointer hover:text-white"
-              aria-current={about}
-              onClick={() => setAbout((v) => !v)}
-            >
-              About
-            </button>
-            <button
-              className="home-link pointer-events-auto cursor-pointer hover:text-white"
-              onClick={leave(onExplore)}
-              {...hover("open")}
-            >
-              Explore
-            </button>
-          </nav>
-          <div className="home-reveal" style={order(2)}>
-            <RightNav className="static" />
-          </div>
-        </div>
+            Projects
+          </button>
+          <button
+            className="home-link pointer-events-auto cursor-pointer hover:text-white"
+            aria-current={about}
+            onClick={() => setAbout((v) => !v)}
+          >
+            About
+          </button>
+          <button
+            className="home-link pointer-events-auto cursor-pointer hover:text-white"
+            onClick={leave(onExplore)}
+            {...hover("open")}
+          >
+            Explore
+          </button>
+        </nav>
       </header>
 
       {/* 소개: 위쪽 가운데 (About을 열면 같은 자리에서 바뀐다).
@@ -127,7 +137,10 @@ export default function HomeOverlay({
             <span className="h-px w-8 bg-[#a3a3a3]" />
           </p>
           <h1
-            className="home-reveal mb-4 md:mb-5 font-display text-[clamp(56px,6.2vw,118px)] uppercase leading-[0.92] tracking-[0.01em] text-[#f2f0ec]"
+            className={cn(
+              "home-reveal mb-4 md:mb-5 text-[#f2f0ec]",
+              titleFont.h1,
+            )}
             style={order(3)}
           >
             {HOME_COPY.title.serif} {HOME_COPY.title.sans}
@@ -169,7 +182,10 @@ export default function HomeOverlay({
         data-home={about && visible ? "in" : "pre"}
       >
         <h2
-          className="home-reveal mb-4 md:col-start-1 md:row-start-1 md:mb-5 font-display text-[clamp(48px,4.6vw,88px)] uppercase leading-[0.92] tracking-[0.01em] text-[#f2f0ec]"
+          className={cn(
+            "home-reveal mb-4 md:col-start-1 md:row-start-1 md:mb-5 text-[#f2f0ec]",
+            titleFont.h2,
+          )}
           style={order(0)}
         >
           {ABOUT_COPY.title.serif} {ABOUT_COPY.title.sans}
@@ -220,24 +236,16 @@ export default function HomeOverlay({
       </section>
 
       {/* 하단 줄 */}
-      <footer className="absolute inset-x-0 bottom-0 flex items-center justify-between px-6 pb-7 font-roboto text-[11px] uppercase tracking-[0.24em] text-[#8f8f8f] md:px-10">
+      <footer className="absolute inset-x-0 bottom-0 flex items-center justify-between px-6 pb-7 font-roboto text-[13px] uppercase tracking-[0.22em] text-[#c4c4c4] md:px-10">
         <div
-          className="home-reveal relative flex items-center gap-6"
+          className="home-reveal relative flex items-center gap-7"
           style={order(6)}
         >
-          <button
-            className={cn(
-              "home-link pointer-events-auto cursor-pointer uppercase hover:text-white",
-              sound && "text-white",
-            )}
-            aria-current={sound}
-            onClick={() => setSound((v) => !v)}
-          >
-            sound
-          </button>
-          {sound && (
-            <PopupMenu className="top-0 bottom-auto -translate-y-[calc(100%+16px)] normal-case tracking-normal" />
-          )}
+          <span className="hidden sm:inline">
+            <LocalClock />
+          </span>
+          {/* 소리: 누르면 음소거, 올리면 빗소리·음악 음량 (sound/SoundControl.tsx) */}
+          <SoundControl />
           {/* 좁은 화면에서는 위 네비 대신 여기서 About을 연다 */}
           <button
             className="home-link pointer-events-auto cursor-pointer uppercase hover:text-white sm:hidden"
@@ -246,9 +254,6 @@ export default function HomeOverlay({
           >
             about
           </button>
-          <span className="hidden sm:inline">
-            <LocalClock /> · {HOME_COPY.weather}
-          </span>
         </div>
         <span className="home-reveal" style={order(6)}>
           {HOME_COPY.copyright}

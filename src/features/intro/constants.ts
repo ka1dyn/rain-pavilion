@@ -28,7 +28,7 @@ export const titleExitY = () => (useLab.getState().titleExit === "up" ? -TITLE_H
 // 굵기는 글꼴이 가진 굵기만 쓴다 (없는 굵기를 주면 브라우저가 가짜 굵게를 그린다). 모두 SIL Open Font License.
 export const TITLE_FONTS: Record<
   TitleFont,
-  { label: string; family: string; weight: number; tracking: string; google?: string }
+  { label: string; family: string; weight: number; tracking: string; style?: "italic"; google?: string }
 > = {
   pretendard: { label: "Pretendard Bold (이전)", family: '"Pretendard", sans-serif', weight: 700, tracking: "-0.03em" },
   leagueGothic: { label: "League Gothic", family: '"League Gothic", sans-serif', weight: 400, tracking: "0.01em", google: "League+Gothic" },
@@ -36,4 +36,6 @@ export const TITLE_FONTS: Record<
   bebas: { label: "Bebas Neue (기본)", family: '"Bebas Neue", sans-serif', weight: 400, tracking: "0.01em" },
   sixCaps: { label: "Six Caps", family: '"Six Caps", sans-serif', weight: 400, tracking: "0.02em", google: "Six+Caps" },
   anton: { label: "Anton", family: '"Anton", sans-serif', weight: 400, tracking: "0", google: "Anton" },
+  // 홈 제목에 쓰는 세리프 (index.html에서 이미 받는다). 대문자를 끄고 세로 길이 1로 볼 때 원래 모양이다
+  instrumentSerif: { label: "Instrument Serif Italic (홈 제목)", family: '"Instrument Serif", serif', weight: 400, tracking: "-0.01em", style: "italic" },
 };

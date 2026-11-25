@@ -49,6 +49,7 @@ export default function OpeningTitle({ ref }: { ref: Ref<HTMLDivElement> }) {
         // 글꼴은 여기서 정해 아래 줄의 cap 단위(대문자 높이)도 같은 글꼴 기준이 되게 한다
         fontFamily: font.family,
         fontWeight: font.weight,
+        fontStyle: font.style,
         letterSpacing: font.tracking,
         padding: trim
           ? `${OVERSHOOT * stretch}em 0.5em`
