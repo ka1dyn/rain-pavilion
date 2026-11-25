@@ -8,7 +8,9 @@ import { BackgroundBGM } from "@/features/sounds/components/BackgroundBGM";
 import CameraControl from "./CameraControl";
 import Helpers from "./components/Helpers";
 import FrameDetector from "./components/FrameDetector";
-import { useOverlay, useReady, useStart, useDive } from "@/shared/stores";
+import DprControl from "./components/DprControl";
+import { appliedDpr } from "./dpr";
+import { useReady, useStart, useDive } from "@/shared/stores";
 import { Post } from "./effects/Post";
 import { IS_LAB, IS_MSAA, useLab } from "@/features/lab/store";
 
@@ -21,8 +23,6 @@ const LabMaterials = lazy(
 
 export default function Scene() {
   const frameReady = useReady((state) => state.frameReady);
-  const lowDpr = useOverlay((state) => state.lowDpr);
-  const labDpr = useLab((state) => state.dpr);
   const labPost = useLab((state) => state.post);
   const labTool = useLab((state) => state.tool);
   const labPause = useLab((state) => state.pause);
@@ -34,12 +34,6 @@ export default function Scene() {
   // "demand"는 무언가 바뀌어 invalidate될 때만 그리므로, 창 크기 변경이나 상태 변경은 계속 반영된다.
   const covered = (!start && frameReady) || dive;
   const frameloop = labPause && covered ? "demand" : "always";
-  const dpr =
-    labDpr !== "default"
-      ? labDpr
-      : lowDpr
-        ? 0.6
-        : ([1, 1.5] as [number, number]);
 
   useEffect(() => {
     if (!frameReady) return;
@@ -50,7 +44,8 @@ export default function Scene() {
 
   return (
     <Canvas
-      dpr={dpr}
+      // 배율은 DprControl이 프레임 안에서 바꾼다. 여기는 지금 적용된 값을 그대로 넘겨 되돌리지 않게만 한다
+      dpr={appliedDpr.current}
       frameloop={frameloop}
       gl={{
         powerPreference: "high-performance",
@@ -67,6 +62,7 @@ export default function Scene() {
           <color attach="background" args={["#0f0f0f"]} />
           <BackgroundBGM />
           <CameraControl />
+          <DprControl />
 
           <Models />
           <Lights />
