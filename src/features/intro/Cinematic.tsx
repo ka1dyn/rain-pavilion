@@ -16,7 +16,7 @@ const END = MOVE_AT + INTRO_TIMING.move; // 6.6s
 // 움직임 줄이기: 카메라 이동 없이 제목을 잠깐 보이고 홈으로 끊는다
 const REDUCED_END = 2.2;
 
-const RING_R = 7;
+const RING_R = 10;
 const RING_C = 2 * Math.PI * RING_R;
 
 export default function Cinematic() {
@@ -110,19 +110,21 @@ function CinematicRun() {
 
       <button
         ref={skip}
-        className="pointer-events-auto absolute right-4 bottom-5 flex min-h-11 cursor-pointer items-center gap-2.5 px-2 font-roboto text-[11px] uppercase tracking-[0.24em] text-[#b9bcc4] transition-colors hover:text-white md:right-8 md:bottom-7"
+        // 11-26: 잘 안 보여서 키우고 밝혔다 (11px·링 18px·#b9bcc4 → 14px·링 24px·#dedede).
+        // 밝은 잔디 위에 놓일 때가 있어 글자·링 바깥에 옅은 그림자를 둔다
+        className="pointer-events-auto absolute right-4 bottom-5 flex min-h-12 cursor-pointer items-center gap-3 px-3 font-roboto text-[14px] uppercase tracking-[0.22em] text-[#dedede] [filter:drop-shadow(0_1px_6px_rgba(0,0,0,0.75))] transition-colors hover:text-white md:right-8 md:bottom-7"
         onClick={onSkip}
       >
-        <svg width="18" height="18" viewBox="0 0 18 18" className="-rotate-90" aria-hidden>
-          <circle cx="9" cy="9" r={RING_R} fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.2" />
+        <svg width="24" height="24" viewBox="0 0 24 24" className="-rotate-90" aria-hidden>
+          <circle cx="12" cy="12" r={RING_R} fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.5" />
           <circle
             ref={ring}
-            cx="9"
-            cy="9"
+            cx="12"
+            cy="12"
             r={RING_R}
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.2"
+            strokeWidth="1.5"
             strokeDasharray={RING_C}
             strokeDashoffset={RING_C}
           />
