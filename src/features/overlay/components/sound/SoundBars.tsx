@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useAudio, useSoundVol } from "@/shared/stores";
+import { DEFAULT_VOL, useAudio, useSoundVol } from "@/shared/stores";
 import { useLab } from "@/features/lab/store";
 
 // 홈 소리 아이콘 (11-26): 가는 둥근 막대 6개. 소리를 분석하지 않고 무작위로 움직인다.
@@ -85,8 +85,9 @@ export default function SoundBars() {
       const { breath, breathSpeed, dropRate, dropPower, spread, stiff } = useLab.getState().soundBars;
       const { music, rain } = useSoundVol.getState();
       const active = useAudio.getState().audioActive;
-      const musicF = Math.min(1, music * 2); // 음량 0.5(기본)에서 1
-      const rainF = Math.min(1, rain * 2);
+      // 기본 음량에서 1. 슬라이더로 올리면 조금 더(최대 1.3배), 내리면 그만큼 줄어든다
+      const musicF = Math.min(1.3, music / DEFAULT_VOL.music);
+      const rainF = Math.min(1.3, rain / DEFAULT_VOL.rain);
       const playing = active && music + rain > 0 ? 1 : 0;
       if (playing !== onTarget) {
         onTarget = playing;

@@ -16,9 +16,12 @@ export interface AudioType {
   setAudioPrev: (newState: boolean) => void;
 }
 
+// 기본 음량 (0~1). 11-26: 노래는 조금 줄이고 빗소리를 조금 키웠다 (이전: 둘 다 0.5)
+export const DEFAULT_VOL = { music: 0.35, rain: 0.6 };
+
 export const useSoundVol = create<SoundVolType>((set) => ({
-  music: 0.5,
-  rain: 0.5,
+  music: DEFAULT_VOL.music,
+  rain: DEFAULT_VOL.rain,
   lightning: 0.5,
   setMusic: (newVol: number) => {
     set({ music: newVol });
