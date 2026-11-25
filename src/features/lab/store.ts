@@ -147,8 +147,10 @@ export interface SceneLab {
   leafTint: string; // 잎을 비쳐 나온 빛의 색조
 }
 
-// 오프닝 제목 색 (intro/Cinematic.tsx의 TITLE_COLORS). 써 보고 아니다 싶으면 "white"로 되돌린다
-export type TitleColor = "white" | "blue" | "ochre";
+// 오프닝 제목 퇴장 방향 (intro/OpeningTitle.tsx). 둘 다 아래에서 솟는다
+export type TitleExit = "down" | "up";
+// 오프닝 제목 글꼴 (intro/constants.ts의 TITLE_FONTS)
+export type TitleFont = "pretendard" | "leagueGothic" | "antonio" | "bebas" | "sixCaps" | "anton";
 
 export interface LabState {
   pause: boolean; // 캔버스가 완전히 가려진 동안(시작 화면, dive) 렌더 루프를 멈춘다
@@ -158,8 +160,16 @@ export interface LabState {
   lambert: boolean; // 재질 Lambert 테스트: 맥북을 뺀 PBR 재질을 Lambert 사본으로 바꾼다 (LabMaterials.tsx)
   pbrModels: boolean; // 장면 모델(정자·덩굴·가구·실외)을 같은 텍스처의 MeshStandardMaterial로 바꿔 비교한다 (models/materials.ts)
   environment: boolean;
-  titleColor: TitleColor;
-  titleTexture: boolean; // 오프닝 제목 글자 속을 돌 질감으로 채운다
+  // 오프닝 제목 (intro/OpeningTitle.tsx)
+  titleSize: number; // 글자 크기 배율. 1 = min(16vh, 11vw)
+  titleStretch: number; // 세로 길이 배율 (scaleY). 1 = 원래 글꼴 비율
+  titleFont: TitleFont;
+  titleUpper: boolean; // 전부 대문자로 쓰고 글자 상자를 대문자 높이에 맞춰 자른다 (높이가 일정해진다)
+  titleColor: string; // 글자 색 (질감을 켜면 이 색에 돌 무늬를 곱한다)
+  titleTexture: boolean; // 글자 속을 돌 질감으로 채운다
+  titleExit: TitleExit; // 사라지는 방향
+  titlePreview: boolean; // 실험실: 시네마틱이 아니어도 제목을 화면 가운데 계속 띄운다
+  titlePlay: number; // 실험실: 0이 아니면 제목 등장·퇴장을 한 번 재생하는 중 (버튼을 누를 때마다 새 값)
   models: Record<ModelKey, boolean>;
   screen: ScreenLab;
   scene: SceneLab;
@@ -179,8 +189,17 @@ export const useLab = create<LabState>(() => ({
   post: false,
   lambert: false,
   pbrModels: false,
-  titleColor: "ochre", // 11-23: 누런 노랑으로 결정. 진한 파랑은 "blue", 흰색은 "white"
-  titleTexture: true, // 11-23 시안: 장면 디딤돌 돌 질감
+  // 11-25: Bebas Neue 대문자, 크게, 세로로 조금 늘린 흰 글자 (질감 없이)로 결정.
+  // 이전(11-23): Pretendard Bold, 크기·세로 1, 누런 노랑 #f0b63a + 돌 질감. 그 전 시안: 진한 파랑 #4f86f0
+  titleSize: 1.7,
+  titleStretch: 1.4,
+  titleFont: "bebas",
+  titleUpper: true,
+  titleColor: "#f2f0ec",
+  titleTexture: false,
+  titleExit: "down",
+  titlePreview: false,
+  titlePlay: 0,
   environment: false, // 환경맵(Lightformer). 켜면 약 +106mW (20 조명과 재질 전력 측정)
   models: {
     pavilion: true,
