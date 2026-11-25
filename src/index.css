@@ -148,11 +148,13 @@ body {
     position: relative;
   }
 }
+/* 밑줄 간격은 글자 크기에 비례한다 (15px 글자에서 4px). 11-26: 4px 고정이라 큰 버튼에서 상대적으로 붙어 보일 수 있었고,
+   버튼에 위아래 여백(py)을 주면 밑줄이 그 여백 아래로 내려가니 .home-link에는 여백을 주지 않는다 */
 .home-link::after {
   content: "";
   position: absolute;
   left: 0;
-  bottom: -4px;
+  bottom: -0.27em;
   height: 1px;
   width: 100%;
   background: currentColor;
