@@ -157,12 +157,20 @@ function homeMove(duration: number, ease: GsapEase, onComplete: () => void) {
 export const introMove = (duration: number, ease: GsapEase) =>
   homeMove(duration, ease, () => {});
 
+// 홈에 도착하는 순간 마우스 시차(와 호버 다가가기)를 0에서부터 다시 따라가게 한다.
+// 시차의 현재 값은 다른 화면에 있을 때도 매 프레임 마우스를 따라가므로(CameraControl), 그대로 켜면
+// 시차 없는 홈 자세로 날아와 멈춘 순간 그동안의 마우스 위치만큼 카메라가 한 번에 옮겨 가 순간이동처럼 끊긴다
+// (11-26: 맥북 화면에서 back, 탐험에서 home으로 돌아올 때 그랬다. 오프닝 연출 끝(arriveHome)은 원래 이렇게 했다)
+function resetHomeParallax() {
+  homeMotion.current.x = 0;
+  homeMotion.current.y = 0;
+  homeMotion.current.focus = 0;
+}
+
 // 오프닝 연출이 끝난 순간: 카메라는 홈 자세에 있으므로 홈 오버레이를 켠다
 export function arriveHome() {
   useCameraBlock.getState().setCameraBlock(true);
-  // 마우스 시차는 0에서부터 따라가게 해서 도착하자마자 카메라가 튀지 않게 한다
-  homeMotion.current.x = 0;
-  homeMotion.current.y = 0;
+  resetHomeParallax();
   const o = useOverlay.getState();
   o.setType(OverlayTypes.HOME);
   o.setActive(true);
@@ -204,7 +212,10 @@ export default function useCameraAnim() {
     o.setLowDpr(false);
     o.setActive(false);
     o.setType(OverlayTypes.HOME);
-    homeMove(MOVE.duration, MOVE.ease, () => useOverlay.getState().setActive(true));
+    homeMove(MOVE.duration, MOVE.ease, () => {
+      resetHomeParallax();
+      useOverlay.getState().setActive(true);
+    });
   }, []);
 
   const toExplore = useCallback(() => {
