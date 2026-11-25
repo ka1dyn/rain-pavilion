@@ -232,7 +232,7 @@ def look_at(obj, target):
     obj.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
 
 
-def camera(name, col, pos, target, fov_v=50, shift_x=0.0):
+def camera(name, col, pos, target, fov_v=50, shift_x=0.0, shift_y=0.0):
     cam = bpy.data.objects.get(name)
     if cam is None:
         data = bpy.data.cameras.new(name)
@@ -241,6 +241,7 @@ def camera(name, col, pos, target, fov_v=50, shift_x=0.0):
     cam.data.sensor_fit = "VERTICAL"
     cam.data.angle_y = math.radians(fov_v)
     cam.data.shift_x = shift_x
+    cam.data.shift_y = shift_y
     cam.data.clip_start = 0.02
     cam.data.clip_end = 200
     cam.location = V3(*pos)
@@ -254,8 +255,12 @@ def camera(name, col, pos, target, fov_v=50, shift_x=0.0):
 #   예전 값: 홈 (-0.3451, 1.248, 1.0908) -> (0.0949, 0.909, -0.5513), 화면 (0.2144, 0.909, -0.2230)
 # 11-23: 정자를 원점으로 옮기며 세 카메라 모두 같은 양(-0.13316, 0, -0.43087)만큼 옮겼다 (정자에 대한 자세는 그대로).
 #   탐험 카메라는 앱에서 다시 맞췄다: 방위 51° / 높이 1.25 / 거리 10 / 좌우 패닝 -0.35 (정자 윤곽이 화면 가운데)
+# 11-25: 홈을 책상 정면 멀리서 좁은 화각으로 다시 잡았다: 방위 -8° / 거리 2.3 / 높이 0.38 / 시야 이동 0 / 화각 26° /
+#   세로 시야 이동 -0.08 (앱 viewShift.y, 장면이 아래로 내려가 하늘이 넓어진다 -> Blender shift_y +0.08, 세로 맞춤이라 화면 높이 단위).
+#   예전 홈: (0.4987, 1.1373, 0.2796) -> (-0.0050, 0.9189, -1.1321), shift -0.22, 화각 50
+# 값: (자리, 보는 점, 시야 이동 x(화면 너비 비율), 맥북 높이를 따라가는지, 세로 화각, 세로 시야 이동(화면 높이 비율))
 CAMERAS = {
-    "CAM_home": ((0.4987, 1.1373, 0.2796), (-0.0050, 0.9189, -1.1321), -0.22, True),
+    "CAM_home": ((1.0745, 1.2989, 0.8984), (-0.0054, 0.9189, -1.1323), 0.0, True, 26, 0.08),
     "CAM_screen": ((0.1149, 0.9120, -0.8026), (-0.0046, 0.909, -1.1309), 0.0, True),
     "CAM_explore": ((6.0190, 1.25, 7.9890), (-0.2720, 1, 0.2200), 0.0, False),
 }
@@ -263,11 +268,12 @@ CAMERAS = {
 
 def place_cameras(col, mac_y=MAC_POS[1]):
     dy = mac_y - MAC_POS[1]
-    for name, (pos, target, shift, follows_mac) in CAMERAS.items():
+    for name, (pos, target, shift, follows_mac, *rest) in CAMERAS.items():
+        fov_v, shift_y = (rest + [50, 0.0][len(rest):])[:2]
         lift = dy if follows_mac else 0.0
         # 세로 맞춤(VERTICAL) 카메라의 shift는 화면 높이 단위다. three의 시야 이동은 화면 너비 비율이므로 비율을 곱한다
         r = bpy.context.scene.render
         aspect = r.resolution_x / r.resolution_y
         cam = camera(name, col, (pos[0], pos[1] + lift, pos[2]), (target[0], target[1] + lift, target[2]),
-                     shift_x=shift * aspect)
+                     fov_v=fov_v, shift_x=shift * aspect, shift_y=shift_y)
         cam.parent = None

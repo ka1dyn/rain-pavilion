@@ -2,7 +2,7 @@ import { Leva, button, folder, useControls } from "leva";
 import { useEffect } from "react";
 import { DESK_LAMP_REF, IS_MSAA, LAMP_REF, useLab, type LabTool, type TitleExit, type TitleFont } from "../store";
 import { OverlayTypes, useCameraInit, useOverlay } from "@/shared/stores";
-import { homePose, isCameraMoving, overviewPose } from "@/shared/hooks/useCameraAnim";
+import { homeFov, homePose, isCameraMoving, overviewPose } from "@/shared/hooks/useCameraAnim";
 import { homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { LAYOUT } from "@/features/scene/models/layout";
 import LabTitlePreview from "./LabTitlePreview";
@@ -150,10 +150,13 @@ export default function LabPanel() {
       "카메라 높이 (m)": { value: 1.25, min: 0.6, max: 4, step: 0.05 },
       "카메라 거리 (m)": { value: 10, min: 4, max: 10, step: 0.05 },
       "카메라 좌우 패닝 (m)": { value: -0.35, min: -2, max: 2, step: 0.01 },
-      "홈 방위 (°)": { value: 1, min: -60, max: 60, step: 0.5 },
-      "홈 거리 (m)": { value: 1.5, min: 0.3, max: 6, step: 0.05 },
-      "홈 높이 (m)": { value: 0.2, min: -0.3, max: 1.5, step: 0.01 },
-      "홈 시야 이동": { value: 0.22, min: 0, max: 0.4, step: 0.005 },
+      "홈 방위 (°)": { value: -8, min: -60, max: 60, step: 0.5 },
+      "홈 거리 (m)": { value: 2.3, min: 0.3, max: 6, step: 0.05 },
+      "홈 높이 (m)": { value: 0.38, min: -0.3, max: 1.5, step: 0.01 },
+      "홈 시야 이동": { value: 0, min: 0, max: 0.4, step: 0.005 },
+      "홈 세로 시야 이동 (-면 하늘이 넓어짐)": { value: -0.08, min: -0.5, max: 0.3, step: 0.005 },
+      "홈 세로 시야 이동 - 세로 화면": { value: 0.12, min: -0.5, max: 0.5, step: 0.005 },
+      "홈 화각 (°)": { value: 26, min: 15, max: 60, step: 0.5 },
       "홈 좌우 패닝 (m)": { value: 0, min: -0.5, max: 0.5, step: 0.005 },
       "홈 위아래 패닝 (m)": { value: 0.01, min: -0.5, max: 0.5, step: 0.005 },
       "홈 위아래 패닝 - 세로 화면 (m)": { value: 0.15, min: -0.5, max: 0.5, step: 0.005 },
@@ -311,6 +314,9 @@ export default function LabPanel() {
     v["홈 거리 (m)"],
     v["홈 높이 (m)"],
     v["홈 시야 이동"],
+    v["홈 세로 시야 이동 (-면 하늘이 넓어짐)"],
+    v["홈 세로 시야 이동 - 세로 화면"],
+    v["홈 화각 (°)"],
     v["홈 좌우 패닝 (m)"],
     v["홈 위아래 패닝 (m)"],
     v["홈 위아래 패닝 - 세로 화면 (m)"],
@@ -334,6 +340,8 @@ export default function LabPanel() {
         controls.target.set(target.x, target.y, target.z);
         viewShift.value = homeShift(camera.aspect);
         viewShift.y = homeShiftY(camera.aspect);
+        camera.fov = homeFov(camera.aspect);
+        camera.updateProjectionMatrix();
       } else return;
       controls.update();
     });
@@ -413,6 +421,9 @@ export default function LabPanel() {
         homePanX: v["홈 좌우 패닝 (m)"],
         homePanY: v["홈 위아래 패닝 (m)"],
         homePanYPortrait: v["홈 위아래 패닝 - 세로 화면 (m)"],
+        homeFov: v["홈 화각 (°)"],
+        homeShiftY: v["홈 세로 시야 이동 (-면 하늘이 넓어짐)"],
+        homeShiftYPortrait: v["홈 세로 시야 이동 - 세로 화면"],
         moonAz: v["달 방위 (°)"],
         moonEl: v["달 고도 (°)"],
         skyRotation: v["하늘 전체 회전 (°, 달·은하수·별 함께)"],
