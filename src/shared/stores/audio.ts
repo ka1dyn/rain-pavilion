@@ -3,10 +3,8 @@ import { create } from "zustand";
 export interface SoundVolType {
   music: number;
   rain: number;
-  lightning: number;
   setMusic: (newState: number) => void;
   setRain: (newState: number) => void;
-  setLightning: (newState: number) => void;
 }
 
 export interface AudioType {
@@ -22,15 +20,11 @@ export const DEFAULT_VOL = { music: 0.35, rain: 0.6 };
 export const useSoundVol = create<SoundVolType>((set) => ({
   music: DEFAULT_VOL.music,
   rain: DEFAULT_VOL.rain,
-  lightning: 0.5,
   setMusic: (newVol: number) => {
     set({ music: newVol });
   },
   setRain: (newVol: number) => {
     set({ rain: newVol });
-  },
-  setLightning: (newVol: number) => {
-    set({ lightning: newVol });
   },
 }));
 
