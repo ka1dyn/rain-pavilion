@@ -6,9 +6,11 @@ import RightNav from "./RightNav";
 import PopupMenu from "./PopupMenu";
 import LocalClock from "./LocalClock";
 
-// 홈(첫 화면): 왼쪽에 소개와 버튼, 오른쪽에는 3D 맥북(카메라 시야 이동으로 오른쪽에 둔다).
+// 홈(첫 화면): 3D 책상이 화면 아래쪽 가운데에 한 덩어리로 놓이고(카메라 store.scene.home*),
+// 소개·제목·버튼은 그 위 하늘·숲 띠에 가운데로 둔다. 책상과 글 사이에 여백이 생겨 장면과 글이 섞이지 않는다 (11-25).
+// 제목은 오프닝 시네마틱과 같은 Bebas Neue 대문자라, 오프닝 제목이 잠긴 뒤 같은 글꼴로 위에 다시 놓인다.
 // 늘 마운트해 두고 data-home으로 등장·퇴장만 바꾼다 (index.css의 .home-root). 그래서 떠날 때도 애니메이션이 보인다.
-//   pre: 인트로 중 (아래에서 올라올 준비) · in: 보임 · out: 다른 화면으로 떠남 (왼쪽으로 빠짐)
+//   pre: 인트로 중 (아래에서 올라올 준비) · in: 보임 · out: 다른 화면으로 떠남 (위로 빠짐)
 
 interface HomeOverlayProps {
   phase: "pre" | "in" | "out";
@@ -56,13 +58,17 @@ export default function HomeOverlay({
       data-home={phase}
       aria-hidden={!visible}
     >
-      {/* 가독성: 왼쪽(모바일은 아래)에서 옅어지는 어둠. backdrop-filter는 쓰지 않는다 */}
-      <div className="home-scrim absolute inset-0 bg-[linear-gradient(0deg,rgba(4,5,9,0.85)_0%,rgba(4,5,9,0.55)_38%,rgba(4,5,9,0)_62%)] md:bg-[linear-gradient(90deg,rgba(4,5,9,0.78)_0%,rgba(4,5,9,0.5)_30%,rgba(4,5,9,0)_58%)]" />
-      <div className="home-scrim absolute inset-x-0 bottom-0 h-40 bg-[linear-gradient(0deg,rgba(4,5,9,0.6),rgba(4,5,9,0))]" />
+      {/* 가독성: 위(글 자리)에서 아래로 옅어지는 어둠. 책상까지는 내려오지 않는다. backdrop-filter는 쓰지 않는다 */}
+      <div className="home-scrim absolute inset-x-0 top-0 h-[52%] bg-[linear-gradient(180deg,rgba(4,5,9,0.72)_0%,rgba(4,5,9,0.42)_45%,rgba(4,5,9,0)_100%)]" />
+      {/* 아래: 하단 줄 뒤. 휴대폰에서는 설명·버튼도 아래에 있어서 더 높고 진하게 */}
+      <div className="home-scrim absolute inset-x-0 bottom-0 h-[44%] bg-[linear-gradient(0deg,rgba(4,5,9,0.88)_0%,rgba(4,5,9,0.6)_45%,rgba(4,5,9,0)_100%)] md:h-40 md:bg-[linear-gradient(0deg,rgba(4,5,9,0.6),rgba(4,5,9,0))]" />
 
       {/* 상단 네비 */}
       <header className="absolute inset-x-0 top-0 flex items-center justify-between px-6 pt-7 md:px-10">
-        <div className="home-reveal flex items-baseline gap-1.5" style={order(0)}>
+        <div
+          className="home-reveal flex items-baseline gap-1.5"
+          style={order(0)}
+        >
           {/* 세리프에서는 "1"이 "l"처럼 보여서 이름은 산세리프로 쓴다 */}
           <span className="text-[19px] font-semibold leading-none tracking-tight">
             {HOME_COPY.brand.name}
@@ -105,107 +111,120 @@ export default function HomeOverlay({
         </div>
       </header>
 
-      {/* 소개 (About을 열면 같은 자리에서 바뀐다) */}
+      {/* 소개: 위쪽 가운데 (About을 열면 같은 자리에서 바뀐다).
+          좁은 화면(휴대폰)에서는 제목만 위에 두고 설명·버튼은 아래로 내린다 (가운데는 책상, 버튼은 엄지 닿는 곳) */}
       <section
-        className="absolute inset-x-6 bottom-20 md:inset-x-auto md:bottom-auto md:left-[7vw] md:top-1/2 md:w-[min(560px,40vw)] md:-translate-y-1/2"
+        className="absolute inset-x-0 top-[max(92px,10.5vh)] bottom-[88px] mx-auto flex max-w-[760px] flex-col items-center justify-between px-6 text-center md:bottom-auto md:justify-start"
         data-home={about ? "out" : "in"}
       >
-        <p
-          className="home-reveal mb-4 md:mb-6 flex items-center gap-3 font-roboto text-[11px] uppercase tracking-[0.32em] text-[#a3a3a3]"
-          style={order(2)}
-        >
-          <span className="h-px w-8 bg-[#a3a3a3]" />
-          {HOME_COPY.eyebrow}
-        </p>
-        <h1 className="mb-5 md:mb-7 leading-[0.92] tracking-tight">
-          <span
-            className="home-reveal block font-serif text-[clamp(64px,8.5vw,136px)] italic"
+        <div className="flex flex-col items-center">
+          <p
+            className="home-reveal mb-3 md:mb-4 flex items-center gap-3 font-roboto text-[11px] uppercase tracking-[0.32em] text-[#a3a3a3]"
+            style={order(2)}
+          >
+            <span className="h-px w-8 bg-[#a3a3a3]" />
+            {HOME_COPY.eyebrow}
+            <span className="h-px w-8 bg-[#a3a3a3]" />
+          </p>
+          <h1
+            className="home-reveal mb-4 md:mb-5 font-display text-[clamp(56px,6.2vw,118px)] uppercase leading-[0.92] tracking-[0.01em] text-[#f2f0ec]"
             style={order(3)}
           >
-            {HOME_COPY.title.serif}
-          </span>
-          <span
-            className="home-reveal block text-[clamp(52px,7vw,112px)] font-medium"
+            {HOME_COPY.title.serif} {HOME_COPY.title.sans}
+          </h1>
+        </div>
+        <div className="flex flex-col items-center">
+          <p
+            className="home-reveal mb-6 md:mb-7 max-w-[560px] text-[15px] md:text-[16px] leading-relaxed text-[#cfcfcf] [text-shadow:0_1px_12px_rgba(0,0,0,0.6)]"
             style={order(4)}
           >
-            {HOME_COPY.title.sans}
-          </span>
-        </h1>
-        <p
-          className="home-reveal mb-7 md:mb-10 max-w-[420px] text-[15px] md:text-[16px] leading-relaxed text-[#cfcfcf] [text-shadow:0_1px_12px_rgba(0,0,0,0.5)]"
-          style={order(5)}
-        >
-          {HOME_COPY.description}
-        </p>
-        <div
-          className="home-reveal flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-8"
-          style={order(6)}
-        >
-          <button
-            className="pointer-events-auto cursor-pointer rounded-full bg-[#f2f0ec] px-7 py-3.5 text-[15px] font-medium text-[#111] transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-white"
-            onClick={leave(onProjects)}
-            {...hover("focus")}
+            {HOME_COPY.description}
+          </p>
+          <div
+            className="home-reveal flex flex-col items-center gap-5 sm:flex-row sm:gap-8"
+            style={order(5)}
           >
-            {HOME_COPY.primary} <span aria-hidden>↘</span>
-          </button>
-          <button
-            className="home-link pointer-events-auto cursor-pointer text-[15px] text-[#d4d4d4] hover:text-white"
-            onClick={leave(onExplore)}
-            {...hover("open")}
-          >
-            {HOME_COPY.secondary} <span aria-hidden>→</span>
-          </button>
+            <button
+              className="pointer-events-auto cursor-pointer rounded-full bg-[#f2f0ec] px-7 py-3.5 text-[15px] font-medium text-[#111] transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-white"
+              onClick={leave(onProjects)}
+              {...hover("focus")}
+            >
+              {HOME_COPY.primary} <span aria-hidden>↘</span>
+            </button>
+            <button
+              className="home-link pointer-events-auto cursor-pointer text-[15px] text-[#d4d4d4] hover:text-white"
+              onClick={leave(onExplore)}
+              {...hover("open")}
+            >
+              {HOME_COPY.secondary} <span aria-hidden>→</span>
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* About 패널 */}
+      {/* About 패널: 같은 위쪽 띠에 두 칸 (왼쪽 제목·소개, 오른쪽 항목·링크). 세로로 쌓으면 책상을 덮어서 옆으로 펼친다.
+          휴대폰에서는 소개 화면처럼 제목만 위에 두고 나머지는 아래로 내린다 (md:contents로 넓은 화면에서는 두 칸 격자에 들어간다) */}
       <section
-        className="absolute inset-x-6 bottom-28 md:inset-x-auto md:bottom-auto md:left-[7vw] md:top-1/2 md:w-[min(520px,40vw)] md:-translate-y-1/2"
+        className="absolute inset-x-0 top-[max(92px,10.5vh)] bottom-[88px] mx-auto flex max-w-[980px] flex-col justify-between px-6 md:bottom-auto md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:content-start md:gap-x-14"
         data-home={about && visible ? "in" : "pre"}
       >
-        <h2 className="mb-8 leading-none">
-          <span className="home-reveal font-serif text-[clamp(48px,5.5vw,88px)] italic" style={order(0)}>
-            {ABOUT_COPY.title.serif}{" "}
-          </span>
-          <span className="home-reveal text-[clamp(40px,4.6vw,72px)] font-medium" style={order(0)}>
-            {ABOUT_COPY.title.sans}
-          </span>
+        <h2
+          className="home-reveal mb-4 md:col-start-1 md:row-start-1 md:mb-5 font-display text-[clamp(48px,4.6vw,88px)] uppercase leading-[0.92] tracking-[0.01em] text-[#f2f0ec]"
+          style={order(0)}
+        >
+          {ABOUT_COPY.title.serif} {ABOUT_COPY.title.sans}
         </h2>
-        <p className="home-reveal mb-7 text-[17px] leading-relaxed text-[#dcdcdc]" style={order(1)}>
-          {ABOUT_COPY.lead}
-        </p>
-        <ul className="home-reveal mb-9 flex flex-col gap-2.5 text-[15px] text-[#bdbdbd]" style={order(2)}>
-          {ABOUT_COPY.points.map((p) => (
-            <li key={p} className="flex gap-3">
-              <span className="mt-[11px] h-px w-4 shrink-0 bg-[#8a8a8a]" />
-              {p}
-            </li>
-          ))}
-        </ul>
-        <div className="home-reveal flex flex-wrap items-center gap-7 text-[15px]" style={order(3)}>
-          {ABOUT_COPY.links.map((l) => (
-            <a
-              key={l.label}
-              href={l.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="home-link pointer-events-auto text-[#d4d4d4] hover:text-white"
-            >
-              {l.label} <span aria-hidden>↗</span>
-            </a>
-          ))}
-          <button
-            className="pointer-events-auto cursor-pointer font-roboto text-[12px] uppercase tracking-[0.2em] text-[#8a8a8a] hover:text-white"
-            onClick={() => setAbout(false)}
+        <div className="flex flex-col gap-6 md:contents">
+          <p
+            className="home-reveal md:col-start-1 md:row-start-2 text-[16px] md:text-[17px] leading-relaxed text-[#dcdcdc] [text-shadow:0_1px_12px_rgba(0,0,0,0.6)]"
+            style={order(1)}
           >
-            close
-          </button>
+            {ABOUT_COPY.lead}
+          </p>
+          <div className="md:col-start-2 md:row-span-2 md:row-start-1 md:pt-3">
+            <ul
+              className="home-reveal mb-7 flex flex-col gap-2.5 text-[15px] text-[#bdbdbd]"
+              style={order(2)}
+            >
+              {ABOUT_COPY.points.map((p) => (
+                <li key={p} className="flex gap-3">
+                  <span className="mt-[11px] h-px w-4 shrink-0 bg-[#8a8a8a]" />
+                  {p}
+                </li>
+              ))}
+            </ul>
+            <div
+              className="home-reveal flex flex-wrap items-center gap-7 text-[15px]"
+              style={order(3)}
+            >
+              {ABOUT_COPY.links.map((l) => (
+                <a
+                  key={l.label}
+                  href={l.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="home-link pointer-events-auto text-[#d4d4d4] hover:text-white"
+                >
+                  {l.label} <span aria-hidden>↗</span>
+                </a>
+              ))}
+              <button
+                className="pointer-events-auto cursor-pointer font-roboto text-[12px] uppercase tracking-[0.2em] text-[#8a8a8a] hover:text-white"
+                onClick={() => setAbout(false)}
+              >
+                close
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* 하단 줄 */}
       <footer className="absolute inset-x-0 bottom-0 flex items-center justify-between px-6 pb-7 font-roboto text-[11px] uppercase tracking-[0.24em] text-[#8f8f8f] md:px-10">
-        <div className="home-reveal relative flex items-center gap-6" style={order(7)}>
+        <div
+          className="home-reveal relative flex items-center gap-6"
+          style={order(6)}
+        >
           <button
             className={cn(
               "home-link pointer-events-auto cursor-pointer uppercase hover:text-white",
@@ -231,7 +250,7 @@ export default function HomeOverlay({
             <LocalClock /> · {HOME_COPY.weather}
           </span>
         </div>
-        <span className="home-reveal" style={order(7)}>
+        <span className="home-reveal" style={order(6)}>
           {HOME_COPY.copyright}
         </span>
       </footer>
