@@ -3,10 +3,12 @@ import { random } from "maath";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useSound } from "@/features/sounds/hooks/useSound";
-import { useSoundVol, useStart, useAudio } from "@/shared/stores";
+import { DEFAULT_VOL, useSoundVol, useStart, useAudio } from "@/shared/stores";
 import { useLab } from "@/features/lab/store";
 import { fadeInAndPlay, fadeOutAndPause } from "@/features/sounds/utils/soundEffect";
 import { LIGHTNING, LIGHTNING_HEX, LIGHTNING_STRIKE } from "../lightningUniforms";
+
+const THUNDER_AT_DEFAULT = 0.5; // 기본 빗소리일 때 천둥 음량
 
 // 번개: 섬광 리듬(maath FlashGen) + 천둥 소리 + 섬광 세기.
 // 예전에는 구름(Cloud.tsx) 안에 있어서 밤 씬에서 구름을 끄면(8e397e7) 번개도 같이 사라졌다.
@@ -71,7 +73,9 @@ export default function Lightning() {
 
   useEffect(() => {
     if (!isReady || !start) return;
-    soundRef.current.gain.gain.value = rain;
+    // 천둥은 빗소리 음량을 따르되, 기본 빗소리에서 예전 크기(0.5)가 되게 둔다.
+    // 11-26에 기본 빗소리를 0.5 → 0.6으로 올리면서 천둥까지 같이 커지지 않게 했다
+    soundRef.current.gain.gain.value = rain * (THUNDER_AT_DEFAULT / DEFAULT_VOL.rain);
   }, [isReady, start, rain]);
 
   useEffect(() => {
