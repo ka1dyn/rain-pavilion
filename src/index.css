@@ -363,3 +363,13 @@
     @apply bg-background text-foreground;
   }
 }
+
+/*
+ * 디자인 피드백 툴바 (Agentation, 개발 서버에서만, App.tsx)로 요소를 찍는 동안에만 홈 글이 클릭을 받게 한다.
+ * 홈 글은 평소 pointer-events: none이라(버튼만 받는다) 찍으면 뒤의 캔버스가 잡혔다.
+ * 툴바가 켜져 있는 동안 head에 #agentation-cursor 스타일이 생기는 것으로 알아챈다. 숨은 쪽(소개 ↔ About)은 빼고 보이는 글만.
+ */
+html:has(#agentation-cursor) .home-reveal:not([data-home="pre"] *, [data-home="out"] *),
+html:has(#agentation-cursor) .home-reveal:not([data-home="pre"] *, [data-home="out"] *) * {
+  pointer-events: auto;
+}
