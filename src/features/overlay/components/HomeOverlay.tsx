@@ -3,8 +3,8 @@ import { cn } from "@/shared/utils";
 import { homeMotion, resetHomeMotion } from "@/shared/utils/homeMotion";
 import { useLab } from "@/features/lab/store";
 import { ABOUT_COPY, HOME_COPY } from "../content";
-import SoundControl from "./sound/SoundControl";
-import LocalClock from "./LocalClock";
+import { CornerShade, StatusItems } from "./StatusCorner";
+import { replayIntro } from "@/features/intro/replay";
 
 // 홈(첫 화면): 3D 책상이 화면 아래쪽 가운데에 한 덩어리로 놓이고(카메라 store.scene.home*),
 // 소개·제목·버튼은 그 위 하늘·숲 띠에 가운데로 둔다. 책상과 글 사이에 여백이 생겨 장면과 글이 섞이지 않는다 (11-25).
@@ -74,15 +74,17 @@ export default function HomeOverlay({
       <div className="home-scrim absolute inset-x-0 top-0 h-[52%] bg-[linear-gradient(180deg,rgba(4,5,9,0.72)_0%,rgba(4,5,9,0.42)_45%,rgba(4,5,9,0)_100%)]" />
       {/* 아래: 하단 줄 뒤. 휴대폰에서는 설명·버튼도 아래에 있어서 더 높고 진하게 */}
       <div className="home-scrim absolute inset-x-0 bottom-0 h-[44%] bg-[linear-gradient(0deg,rgba(4,5,9,0.88)_0%,rgba(4,5,9,0.6)_45%,rgba(4,5,9,0)_100%)] md:h-40 md:bg-[linear-gradient(0deg,rgba(4,5,9,0.6),rgba(4,5,9,0))]" />
-      {/* 하단 왼쪽(시간·소리 아이콘)은 밝은 잔디 잎 위라 회색 글자가 묻힌다. 그 자리만 둥글게 한 번 더 가라앉힌다 (넓은 화면).
-          휴대폰은 위의 아래 어둠이 이미 진해서 필요 없다 */}
-      <div className="home-scrim absolute bottom-0 left-0 hidden h-56 w-[30rem] bg-[radial-gradient(ellipse_at_bottom_left,rgba(4,5,9,0.72)_0%,rgba(4,5,9,0.45)_38%,rgba(4,5,9,0)_70%)] md:block" />
+      {/* 하단 왼쪽(시간·소리 아이콘) 뒤 그늘 (StatusCorner.tsx, 탐험 화면과 같다) */}
+      <CornerShade className="home-scrim" />
 
       {/* 상단 네비 */}
       <header className="absolute inset-x-0 top-0 flex items-center justify-between px-6 pt-7 md:px-10">
-        <div
-          className="home-reveal flex items-baseline gap-1.5"
+        {/* 로고: 누르면 홈(제목 화면)으로. About이 열려 있으면 닫는다 */}
+        <button
+          className="home-reveal pointer-events-auto flex cursor-pointer items-baseline gap-1.5"
           style={order(0)}
+          aria-label="Home"
+          onClick={() => setAbout(false)}
         >
           {/* 이름과 단어는 같은 Pretendard로 맞춘다 (세리프에서는 "1"이 "l"처럼 보인다). 굵기와 색으로만 나눈다 */}
           <span className="text-[19px] font-semibold leading-none tracking-tight">
@@ -91,12 +93,28 @@ export default function HomeOverlay({
           <span className="text-[19px] leading-none tracking-tight text-[#b5b5b5]">
             {HOME_COPY.brand.word}
           </span>
-        </div>
+        </button>
 
+        {/* 11-26 순서: Home · About · Projects · Explore · Intro.
+            Home·About은 이 화면 안에서 제목 ↔ 소개를 바꾸고, Projects·Explore는 다른 화면으로, Intro는 오프닝 연출을 다시 본다 */}
         <nav
           className="home-reveal hidden items-center gap-8 text-[15px] text-[#c9c9c9] sm:flex"
           style={order(1)}
         >
+          <button
+            className="home-link pointer-events-auto cursor-pointer hover:text-white"
+            aria-current={!about}
+            onClick={() => setAbout(false)}
+          >
+            Home
+          </button>
+          <button
+            className="home-link pointer-events-auto cursor-pointer hover:text-white"
+            aria-current={about}
+            onClick={() => setAbout(true)}
+          >
+            About
+          </button>
           <button
             className="home-link pointer-events-auto cursor-pointer hover:text-white"
             onClick={leave(onProjects)}
@@ -106,17 +124,16 @@ export default function HomeOverlay({
           </button>
           <button
             className="home-link pointer-events-auto cursor-pointer hover:text-white"
-            aria-current={about}
-            onClick={() => setAbout((v) => !v)}
-          >
-            About
-          </button>
-          <button
-            className="home-link pointer-events-auto cursor-pointer hover:text-white"
             onClick={leave(onExplore)}
             {...hover("open")}
           >
             Explore
+          </button>
+          <button
+            className="home-link pointer-events-auto cursor-pointer hover:text-white"
+            onClick={leave(replayIntro)}
+          >
+            Intro
           </button>
         </nav>
       </header>
@@ -241,11 +258,8 @@ export default function HomeOverlay({
           className="home-reveal relative flex items-center gap-7"
           style={order(6)}
         >
-          <span className="hidden sm:inline">
-            <LocalClock />
-          </span>
-          {/* 소리: 누르면 음소거, 올리면 빗소리·음악 음량 (sound/SoundControl.tsx) */}
-          <SoundControl />
+          {/* 시간 · 소리 아이콘 (누르면 음소거, 올리면 빗소리·음악 음량). 탐험 화면과 같다 (StatusCorner.tsx) */}
+          <StatusItems />
           {/* 좁은 화면에서는 위 네비 대신 여기서 About을 연다 */}
           <button
             className="home-link pointer-events-auto cursor-pointer uppercase hover:text-white sm:hidden"

@@ -168,6 +168,32 @@ export function arriveHome() {
   o.setActive(true);
 }
 
+// 인트로 다시 보기: 카메라를 오프닝이 시작하는 전체 장면 자리(overview)로 바로 옮긴다 (번개 섬광으로 끊는다).
+// 화면 상태는 NONE이 되어 홈 오버레이가 숨고, 이어지는 연출(Cinematic)이 다시 홈까지 데려간다.
+// FOV는 CameraControl이 창 크기가 바뀔 때만 맞추므로 여기서 직접 넓힌다.
+export function jumpToOverview() {
+  const { cameraRef, controlRef } = useCameraInit.getState();
+  const camera = cameraRef?.current;
+  const controls = controlRef?.current;
+  if (!camera || !controls) return false;
+  currentMove?.kill();
+  currentMove = null;
+  useCameraBlock.getState().setCameraBlock(true);
+  const o = useOverlay.getState();
+  o.setActive(false);
+  o.setLowDpr(false);
+  o.setType(OverlayTypes.NONE);
+  const { pos, target } = overviewPose();
+  camera.position.set(pos.x, pos.y, pos.z);
+  controls.target.set(target.x, target.y, target.z);
+  controls.update();
+  camera.fov = overviewFov(camera.aspect);
+  camera.updateProjectionMatrix();
+  viewShift.value = 0;
+  viewShift.y = 0;
+  return true;
+}
+
 // 홈 ↔ 탐험 이동. 직선이라 예전(2.5s, power3)보다 짧고 부드럽게
 const MOVE = { duration: 2.2, ease: GsapEase.POWER2_INOUT };
 
