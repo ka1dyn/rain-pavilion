@@ -25,6 +25,10 @@ import lib
 import params as P
 
 GROUPS = {"PAVILION": "pavilion", "VINES": "vines", "DESK": "desk", "OUTDOOR": "outdoor"}
+# 일부 묶음만 내보낼 때: ONLY = {"desk"} (나머지 GLB는 그대로 둔다. AO는 원본을 가리지 않은 다른 묶음도 받아 같은 값이 나온다)
+ONLY = globals().get("ONLY")
+if ONLY:
+    GROUPS = {k: v for k, v in GROUPS.items() if v in ONLY}
 OUT_DIR = globals().get("OUT_DIR", os.path.join(lib.ART, "export"))
 LAYOUT_PATH = os.path.join(lib.REPO, "src/features/scene/models/layout.json")
 BAKE_AO = globals().get("BAKE_AO", True)
