@@ -7,7 +7,6 @@ export const HOME_COPY = {
     "A small workspace under a pavilion, on a night that won't stop raining. Step inside to see what I've been building.",
   primary: "View projects",
   secondary: "Explore the pavilion",
-  weather: "raining",
   copyright: "© 2026 ka1dyn",
 };
 
