@@ -62,6 +62,9 @@ export interface SceneLab {
   homePanX: number; // 홈 카메라 좌우 패닝 (m, +면 카메라가 오른쪽으로 가서 장면이 왼쪽으로 간다)
   homePanY: number; // 홈 카메라 위아래 패닝 (m, +면 카메라가 위로). 가로 화면
   homePanYPortrait: number; // 세로 화면(모바일, aspect < 1)의 홈 위아래 패닝 (m)
+  homeFov: number; // 홈 카메라 세로 화각 (°). 좁을수록 멀리서 망원으로 찍은 것처럼 원근 왜곡이 줄어든다
+  homeShiftY: number; // 가로 화면 홈의 세로 시야 이동 (화면 높이 비율, -면 장면이 아래로 내려가 하늘이 넓어진다)
+  homeShiftYPortrait: number; // 세로 화면 홈의 세로 시야 이동 (같은 단위)
   moonAz: number; // 달 방위 (°)
   moonEl: number; // 달 고도 (°)
   skyRotation: number; // 하늘 전체(달·은하수·별) 방위 회전 (°). 서로 간격은 그대로 두고 함께 돌린다
@@ -243,13 +246,22 @@ export const useLab = create<LabState>(() => ({
     camHeight: 1.25,
     camDistance: 10,
     camPanX: -0.35, // 11-23: 정자 윤곽을 화면 가운데에 (패닝 없으면 -2.1%, -0.35m에서 +0.06%)
-    homeAngle: 1, // 11-23 사용자 결정: 방위 35 -> 1, 거리 1.7 -> 1.5, 높이 0.35 -> 0.2, 시야 이동 0.2 -> 0.22
-    homeDistance: 1.5, // 11-23: 0.8 -> 1.5
-    homeLift: 0.2,
-    homeShift: 0.22,
+    // 11-25: 홈을 책상 하나에 집중하는 구도로 다시 잡았다. 책상 정면 멀리(2.3m)서 좁은 화각(26°, 망원)으로 찍어
+    //   원근 왜곡을 줄이고, 장면을 조금 아래로 내려(세로 시야 이동) 화면 위쪽을 하늘(제목 자리)로 둔다. 맥북은 가운데 (시야 이동 0).
+    //   사용자 조정: 책상이 잘 안 보여서 높이 0.22 -> 0.38 (책상 윗면을 더 내려다본다), 세로 시야 이동 -0.2 -> -0.08.
+    //   예전(11-23): 방위 1 / 거리 1.5 / 높이 0.2 / 시야 이동 0.22 / 화각 50
+    homeAngle: -8,
+    homeDistance: 2.3,
+    homeLift: 0.38,
+    homeShift: 0,
     homePanX: 0,
     homePanY: 0.01,
     homePanYPortrait: 0.15, // 세로 화면에서만. 가로 화면은 homePanY
+    homeFov: 26, // 이전에는 모든 자세가 BASE_FOV(50)를 같이 썼다
+    homeShiftY: -0.08,
+    // 세로 화면: 위에 제목, 가운데 책상, 아래 설명·버튼. 화각이 넓어져(책상 폭 맞춤) 보이는 천장·펜던트를
+    //   화면 밖으로 밀어내도록 장면을 올린다. 예전(11-23, 글이 아래에 있을 때) +0.27
+    homeShiftYPortrait: 0.12,
     moonAz: -143,
     moonEl: 18.5,
     skyRotation: 120, // 11-23 사용자 결정. 달 실제 방위 = -143 + 120 = -23°

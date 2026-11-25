@@ -35,6 +35,19 @@ export const overviewPosition = () => overviewPose().pos;
 // 홈(첫 화면) 카메라. 맥북 화면 정면(Screen.tsx가 정한 screen pose의 방향)에서 homeAngle만큼 돌리고,
 // homeDistance만큼 물러나 homeLift만큼 올린 곳에서 화면 중심을 본다.
 // 맥북을 화면 오른쪽에 두는 건 카메라를 돌리지 않고 시야만 옮겨서 한다 (viewShift). 그래서 맥북이 비스듬해지지 않는다.
+// 홈 카메라 세로 화각. 멀리서 좁게 찍어 책상이 원근 왜곡 없이 한 덩어리로 보이게 한다 (11-25).
+// 화면이 좁으면(세로 화면, 4:3 등) 같은 세로 화각으로는 책상 양 끝이 잘린다. 그래서 책상 폭(HOME_FIT_HALF_W)이
+// 가로로 들어오는 화각보다 작아지지 않게 넓힌다. 넓은 가로 화면에서는 실험실 값(homeFov) 그대로다.
+const HOME_FIT_HALF_W = 0.62; // 책상 반폭 0.55m + 여유
+export const homeFov = (aspect?: number) => {
+  const n = useLab.getState().scene;
+  const a =
+    aspect ?? useCameraInit.getState().cameraRef?.current?.aspect ?? window.innerWidth / window.innerHeight;
+  const halfW = Math.atan(HOME_FIT_HALF_W / n.homeDistance);
+  const fit = (2 * Math.atan(Math.tan(halfW) / a) * 180) / Math.PI;
+  return Math.max(n.homeFov, fit);
+};
+
 export const homePose = (): { pos: Wpos; target: Wpos } => {
   const n = useLab.getState().scene;
   const { target, pos, cameraRef } = useCameraInit.getState();
@@ -131,7 +144,7 @@ function homeMove(duration: number, ease: GsapEase, onComplete: () => void) {
   const camera = useCameraInit.getState().cameraRef?.current;
   return move({
     ...homePose(),
-    fov: BASE_FOV,
+    fov: homeFov(camera?.aspect),
     shift: camera ? homeShift(camera.aspect) : 0,
     shiftY: camera ? homeShiftY(camera.aspect) : 0,
     duration,

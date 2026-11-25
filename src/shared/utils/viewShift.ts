@@ -9,14 +9,13 @@ import { useLab } from "@/features/lab/store";
 // y는 세로 이동(화면 높이 비율, +면 장면이 위로). 세로 화면 홈에서 맥북을 위쪽에 두고 아래에 글을 놓는다.
 export const viewShift = { value: 0, y: 0 };
 
-// 세로 화면 홈에서 장면을 올리는 양
-const PORTRAIT_HOME_SHIFT_Y = 0.27;
 
 // 홈 자세에서 쓸 시야 이동. 세로 화면에서는 맥북을 가운데에 둔다.
 export const homeShift = (aspect: number) =>
   aspect < 1 ? 0 : useLab.getState().scene.homeShift;
+// 세로 화면(aspect < 1)은 따로 둔다 (실험실 "홈 세로 시야 이동 - 세로 화면")
 export const homeShiftY = (aspect: number) =>
-  aspect < 1 ? PORTRAIT_HOME_SHIFT_Y : 0;
+  aspect < 1 ? useLab.getState().scene.homeShiftYPortrait : useLab.getState().scene.homeShiftY;
 
 export function applyViewShift(
   camera: THREE.PerspectiveCamera,

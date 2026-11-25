@@ -10,7 +10,7 @@ import { degToRad } from "three/src/math/MathUtils.js";
 import * as THREE from "three";
 import { type OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useFrame, useThree } from "@react-three/fiber";
-import { homePose, isCameraMoving, overviewPose } from "@/shared/hooks/useCameraAnim";
+import { homeFov, homePose, isCameraMoving, overviewPose } from "@/shared/hooks/useCameraAnim";
 import { applyViewShift, homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { homeMotion } from "@/shared/utils/homeMotion";
 
@@ -47,14 +47,17 @@ export default function CameraControl() {
     if (!camera) return;
 
     // Only the overview pose widens: EXPLORE, and NONE (intro + opening
-    // cinematic), which starts from the overview. HOME keeps BASE_FOV like the
-    // screen close-up. Mid-tween (the opening move) the tween owns the FOV.
+    // cinematic), which starts from the overview. HOME uses its own narrow FOV
+    // (homeFov, lab store); the screen close-up keeps BASE_FOV. Mid-tween (the
+    // opening move) the tween owns the FOV.
     const t = typeRef.current;
     if (t === OverlayTypes.NONE && isCameraMoving()) return;
     camera.fov =
       t === OverlayTypes.EXPLORE || t === OverlayTypes.NONE
         ? overviewFov(size.width / size.height)
-        : BASE_FOV;
+        : t === OverlayTypes.HOME
+          ? homeFov(size.width / size.height)
+          : BASE_FOV;
     camera.updateProjectionMatrix();
   }, [size]);
 
