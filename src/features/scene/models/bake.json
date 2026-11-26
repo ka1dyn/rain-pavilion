@@ -9,6 +9,28 @@
     "_comment": "60_export.py: 꼭짓점 색 값 1이 뜻하는 AO' × 조도 (묶음 -> 재질). 앱이 재질 색에 곱한다",
     "desk": {
       "M_leaf_desk": 20.49
+    },
+    "vines": {
+      "M_vine": 2.02,
+      "M_leaf": 1.24
+    },
+    "room": {
+      "M_leaf": 0.56
     }
+  },
+  "pavilion": {
+    "scale": 8.0,
+    "gamma": 4.0,
+    "res": 2048
+  },
+  "room": {
+    "scale": 3.0,
+    "gamma": 4.0,
+    "res": 2048
+  },
+  "outdoor": {
+    "scale": 1.5,
+    "gamma": 4.0,
+    "res": 1024
   }
 }

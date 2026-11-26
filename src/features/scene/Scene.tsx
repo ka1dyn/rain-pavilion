@@ -46,8 +46,6 @@ export default function Scene() {
     <Canvas
       // 배율은 DprControl이 프레임 안에서 바꾼다. 여기는 지금 적용된 값을 그대로 넘겨 되돌리지 않게만 한다
       dpr={appliedDpr.current}
-      // 책상 소품 그림자 (light/DeskShadows.tsx). PCF + 반지름으로 가장자리를 무르게 한다
-      shadows="percentage"
       frameloop={frameloop}
       gl={{
         powerPreference: "high-performance",
