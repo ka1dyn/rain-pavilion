@@ -2,6 +2,9 @@ import { useThree } from "@react-three/fiber";
 import { use, useEffect, useMemo } from "react";
 import { useLab } from "@/features/lab/store";
 import * as THREE from "three";
+import { LIGHTNING, LIGHTNING_COLOR } from "../lightningUniforms";
+import BAKE from "./bake.json";
+import { SPECS, type Spec } from "./materialSpecs";
 import { ktx2Loader } from "./useSceneGLTF";
 
 // 장면 모델(Blender GLB)의 재질. GLB 재질 이름(M_*)을 보고 여기서 만든 재질로 바꾼다.
@@ -10,98 +13,21 @@ import { ktx2Loader } from "./useSceneGLTF";
 // 질감: Poly Haven 스캔 텍스처(색 + 노멀, KTX2)를 미터 단위 UV에 반복해 붙인다 (public/textures/scene).
 //   짧은 거리 AO는 Blender에서 꼭짓점 색에 구워 왔다 (60_export.py). vertexColors로 기본색에 곱해진다.
 //   잎은 꼭짓점 색에 잎마다 다른 초록도 들어 있다.
+// 조명을 구운 묶음 (11-26, art/scripts 35~60, bake.json): 조명 계산 없는 MeshBasicMaterial.
+//   라이트맵(TEXCOORD_1)에 AO × 조도가 들어 있다. 기본색 × 라이트맵 / π라서 Lambert와 같은 모습이 된다.
+//   재질은 scripts/optimize-models.mjs가 합쳐 둔 이름으로 온다: T_<텍스처>(색 텍스처), P_<그림>, M_flat(단색).
+//   재질마다 다르던 색·tile·rot는 꼭짓점 색과 UV에 들어 있다. 노멀맵·정반사는 쓰지 않는다.
+//   잎·덩굴(꼭짓점에 구운 묶음 재질)은 꼭짓점 색에 AO × 조도 × 잎 색이 들어 있다 (bake.json vertex의 scale).
 
 const TEX = "/textures/scene";
-
-type Spec = {
-  kind: "lambert" | "phong";
-  color: string; // 텍스처에 곱하는 색 (sRGB). 선형으로는 더 작아지므로(#8c = 0.26) 텍스처가 있으면 흰색 가까이 두고 색조만 바꾼다
-  tex?: string; // 색 텍스처 세트 (노멀도 같은 세트)
-  nor?: string; // 노멀만 쓰는 세트 (색 텍스처 없이)
-  tile?: number; // 텍스처 한 장이 덮는 길이 (m)
-  rot?: boolean; // 결이 세로인 텍스처를 90° 돌린다 (UV U = 부재의 결 방향)
-  normalScale?: number;
-  shininess?: number;
-  specular?: string;
-  double?: boolean;
-  lampGlow?: boolean; // 등 빛이 비쳐 보이는 갓 (리넨). 세기는 실험실 "갓 발광"
-  gain?: number; // 어두운 스캔 텍스처를 밝힌다 (색에 곱하는 선형 배율, 1보다 클 수 있다)
-  leaf?: boolean; // 잎 셰이더: 뒤에서 오는 빛이 비쳐 나오고 젖은 반짝임이 있다 (Phong에 덧붙인다)
-  print?: string; // 그림 텍스처 (TEX/{id}.ktx2). 반복·노멀 없이 UV 0~1을 그대로 쓴다 (스케치북 면, 포스트잇 낙서)
+type BakeInfo = { scale: number; gamma: number; res: number };
+export type BakeGroup = "pavilion" | "vines" | "desk" | "room" | "outdoor";
+const BAKED = BAKE as unknown as Partial<Record<BakeGroup, BakeInfo>> & {
+  vertex?: Partial<Record<BakeGroup, Record<string, number>>>;
 };
-
-const SPECS: Record<string, Spec> = {
-  // 정자
-  M_charred: { kind: "lambert", tex: "flamed_black_veneer", color: "#ffffff", gain: 1.9, tile: 1.2, normalScale: 1.4 },
-  M_deck: { kind: "lambert", tex: "teak_veneer", color: "#a49c96", tile: 1.6 },
-  M_ceiling: { kind: "lambert", tex: "oak_veneer_05", color: "#fff2dc", tile: 1.0 },
-  M_rafter: { kind: "lambert", tex: "white_oak_veneer", color: "#fff2e2", tile: 1.0, rot: true },
-  M_zinc: { kind: "phong", nor: "blue_metal_plate", color: "#5e6469", tile: 1.5, normalScale: 0.35, shininess: 38, specular: "#3c4146" },
-  M_steel_black: { kind: "phong", color: "#1d1e20", shininess: 30, specular: "#222222" },
-  M_stainless: { kind: "phong", color: "#8c8e90", shininess: 60, specular: "#5a5a5a" },
-  M_stone: { kind: "phong", tex: "mossy_rock", color: "#e4e4dc", gain: 2.4, tile: 0.9, shininess: 28, specular: "#262626" },
-  M_concrete: { kind: "lambert", tex: "brushed_concrete", color: "#e6e6e2", tile: 0.8 },
-  // 실내
-  M_walnut: { kind: "phong", tex: "walnut_veneer_02", color: "#a48c7e", tile: 1.2, shininess: 30, specular: "#161616" },
-  M_oak: { kind: "lambert", tex: "white_oak_veneer", color: "#fff4e6", tile: 0.8, rot: true },
-  M_cord: { kind: "lambert", nor: "hessian_230", color: "#b69c74", tile: 0.15 },
-  M_lounge_leather: { kind: "phong", tex: "brown_leather", color: "#ffd6bc", tile: 0.5, shininess: 18, specular: "#1e1e1e" },
-  M_leather: { kind: "phong", tex: "brown_leather", color: "#9a7866", tile: 0.3, shininess: 18, specular: "#1a1a1a" },
-  M_wool: { kind: "lambert", nor: "hessian_230", color: "#bcae96", tile: 0.25, normalScale: 0.8 },
-  M_linen: { kind: "lambert", tex: "rough_linen", color: "#ffffff", tile: 0.4, lampGlow: true },
-  M_cloth_cord: { kind: "lambert", color: "#1b1917" },
-  M_brass: { kind: "phong", color: "#a27a3e", shininess: 60, specular: "#7a5c2e" },
-  M_ceramic: { kind: "phong", color: "#d9d3c7", shininess: 70, specular: "#303030" },
-  M_glaze: { kind: "phong", color: "#22262c", shininess: 80, specular: "#444444" },
-  M_coffee: { kind: "phong", color: "#1a0d06", shininess: 100, specular: "#505050" },
-  M_tea: { kind: "phong", color: "#6a3a10", shininess: 100, specular: "#404040" },
-  M_book_a: { kind: "lambert", nor: "book_pattern", color: "#2f4b3d", tile: 0.25 },
-  M_book_b: { kind: "lambert", nor: "book_pattern", color: "#6c2b21", tile: 0.25 },
-  M_paper: { kind: "lambert", color: "#e7e0d0" },
-  M_bamboo: { kind: "lambert", color: "#b8955c" },
-  // 책상 소품 (11-25). 그림은 아틀라스 한 장(desk_prints, scripts/build-desk-prints.mjs)이고 재질 색이 종이·포스트잇 색을 정한다
-  M_felt: { kind: "lambert", nor: "hessian_230", color: "#4a4642", tile: 0.06, normalScale: 0.5 },
-  M_board: { kind: "lambert", nor: "book_pattern", color: "#2b2d30", tile: 0.12 },
-  M_sketch: { kind: "lambert", print: "desk_prints", color: "#f4efe4" },
-  M_sticky_y: { kind: "lambert", print: "desk_prints", color: "#f4d35e" },
-  M_sticky_p: { kind: "lambert", print: "desk_prints", color: "#f3a5b2" },
-  M_sticky_edge: { kind: "lambert", color: "#d9b54d" },
-  M_sticky_p_edge: { kind: "lambert", color: "#d98e9b" },
-  M_pencil: { kind: "phong", color: "#2e4a3c", shininess: 45, specular: "#2a2a2a" },
-  M_pencil_wood: { kind: "lambert", color: "#d8ae80" },
-  M_graphite: { kind: "phong", color: "#2a2a2c", shininess: 60, specular: "#4a4a4a" },
-  M_eraser: { kind: "lambert", color: "#d88c83" },
-  M_hp_shell: { kind: "lambert", color: "#cfc6b8" },
-  M_hp_pad: { kind: "phong", color: "#b8ad9c", shininess: 14, specular: "#181818" },
-  M_hp_cloth: { kind: "lambert", color: "#3d3a37" },
-  // 화분 (11-26, art/scripts/plants.py). 잎은 덩굴과 같은 M_leaf (꼭짓점 색에 잎마다 다른 초록)
-  M_terracotta: { kind: "lambert", nor: "brushed_concrete", color: "#b5704f", tile: 0.25, normalScale: 0.6 },
-  M_soil: { kind: "lambert", nor: "hessian_230", color: "#2b2119", tile: 0.08, normalScale: 0.8 },
-  M_stem: { kind: "lambert", color: "#5c6b3c" },
-  // 실내 소품 (11-26, art/scripts/27_room.py). 색은 처음 값이고 조명 단계에서 다듬는다
-  M_crate: { kind: "lambert", tex: "white_oak_veneer", color: "#fff0d6", tile: 0.6, rot: true },
-  M_lp_a: { kind: "lambert", color: "#8c3b2e" },
-  M_lp_b: { kind: "lambert", color: "#c99a3c" },
-  M_lp_c: { kind: "lambert", color: "#2f4a57" },
-  M_vinyl: { kind: "phong", color: "#0d0d0f", shininess: 80, specular: "#3a3a3a" },
-  M_book_c: { kind: "lambert", nor: "book_pattern", color: "#8a7650", tile: 0.25 },
-  M_book_d: { kind: "lambert", nor: "book_pattern", color: "#3e4a5e", tile: 0.25 },
-  M_coir: { kind: "lambert", nor: "hessian_230", color: "#9a7a4e", tile: 0.12, normalScale: 1.2 },
-  // 망원경 (Sketchfab "Telescope" by Francesco Coldesina, CC BY 4.0). 모델의 기본색 텍스처 한 장(1K)을 UV 그대로 쓴다.
-  //   금속·거칠기 맵은 쓰지 않고 Phong 정반사로 경통·쇠붙이의 윤기만 낸다 (scripts/build-telescope-texture.mjs)
-  M_telescope: { kind: "phong", print: "telescope", color: "#ffffff", shininess: 40, specular: "#2a2a2a" },
-  // 실외 (비를 맞는 것은 Phong으로 젖은 윤기)
-  M_bench: { kind: "phong", tex: "teak_veneer", color: "#cac2b6", tile: 1.0, shininess: 24, specular: "#1c1c1c" },
-  M_bark: { kind: "lambert", tex: "pine_bark", color: "#ffffff", tile: 0.6, rot: true },
-  M_endgrain: { kind: "lambert", tex: "oak_veneer_05", color: "#f2dab4", tile: 0.3 },
-  M_splitwood: { kind: "lambert", tex: "white_oak_veneer", color: "#fff0dc", tile: 0.6, rot: true },
-  // 덩굴: 잎은 꼭짓점 색(잎마다 다른 초록 × AO)에 곱한다. 젖은 잎이라 정반사를 조금 준다
-  M_leaf: { kind: "phong", color: "#d0d0d0", shininess: 36, specular: "#3a3a3a", double: true, leaf: true },
-  // 책상 화분 잎 (11-26): 스탠드 전구에서 0.15~0.2m라 M_leaf 색이면 하얗게 뜬다 (받는 빛이 종이의 약 5배).
-  //   기본색만 낮춘 같은 잎 셰이더. 따뜻한 스탠드 빛 아래라 연두빛이 돈다 (조명 단계에서 다듬는다)
-  M_leaf_desk: { kind: "phong", color: "#6a6a6a", shininess: 36, specular: "#1e1e1e", double: true, leaf: true },
-  M_vine: { kind: "lambert", tex: "pine_bark", color: "#b4a494", tile: 0.3, rot: true },
-};
+const LIGHTMAP_GROUPS = (["pavilion", "vines", "desk", "room", "outdoor"] as const).filter((g) => BAKED[g]?.scale);
+// 번개 섬광: 앱 번개 점광원(위 10m, decay 0.3, 최대 6.5)이 위를 향한 면에 주는 조도 약 3.3의 절반(평균 n·l)을 / π로 더한다
+const FLASH = 0.5;
 
 const SETS_WITH_COLOR = new Set(Object.values(SPECS).flatMap((s) => (s.tex ? [s.tex] : [])));
 const NORMAL_SETS = new Set(Object.values(SPECS).flatMap((s) => [s.tex, s.nor].filter(Boolean) as string[]));
@@ -116,6 +42,7 @@ function loadTextures(gl: THREE.WebGLRenderer) {
     for (const id of SETS_WITH_COLOR) jobs.push(loader.loadAsync(`${TEX}/${id}_col.ktx2`).then((t) => [`${id}_col`, t]));
     for (const id of NORMAL_SETS) jobs.push(loader.loadAsync(`${TEX}/${id}_nor.ktx2`).then((t) => [`${id}_nor`, t]));
     for (const id of PRINT_SETS) jobs.push(loader.loadAsync(`${TEX}/${id}.ktx2`).then((t) => [`${id}_print`, t]));
+    for (const g of LIGHTMAP_GROUPS) jobs.push(loader.loadAsync(`/textures/bake/${g}.ktx2`).then((t) => [`lm_${g}`, t]));
     texPromise = Promise.all(jobs).then((list) => new Map(list));
   }
   return texPromise;
@@ -144,6 +71,89 @@ function printed(src: THREE.Texture) {
   return t;
 }
 
+// ---------------------------------------------------------------- 구운 재질 (MeshBasic)
+// 라이트맵은 (조도 / scale)^(1/gamma)로 담겨 있다 (55_compose.py). 셰이더에서 pow로 되돌린다.
+// 번개 섬광과 갓 발광(리넨)을 더한다. 둘 다 픽셀마다 곱셈 몇 번이다
+function bakedShader(m: THREE.MeshBasicMaterial, gamma: number | null, glow: THREE.Color | null) {
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uFlash = LIGHTNING;
+    shader.uniforms.uFlashColor = { value: LIGHTNING_COLOR };
+    if (glow) shader.uniforms.uGlow = { value: glow };
+    let f = shader.fragmentShader.replace(
+      "void main() {",
+      `uniform float uFlash;\nuniform vec3 uFlashColor;\n${glow ? "uniform vec3 uGlow;\n" : ""}void main() {`,
+    );
+    if (gamma)
+      f = f.replace(
+        "vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );",
+        `vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );\n\t\tlightMapTexel.rgb = pow( lightMapTexel.rgb, vec3( ${gamma.toFixed(1)} ) );`,
+      );
+    f = f.replace(
+      "vec3 outgoingLight = reflectedLight.indirectDiffuse;",
+      `vec3 outgoingLight = reflectedLight.indirectDiffuse + diffuseColor.rgb * uFlashColor * ( uFlash * ${FLASH.toFixed(2)} )${glow ? " + uGlow" : ""};`,
+    );
+    shader.fragmentShader = f;
+  };
+  m.customProgramCacheKey = () => `baked|${gamma}|${!!glow}`;
+}
+
+// 반복 텍스처 (tile·rot는 UV에 들어 있다)
+function repeated(src: THREE.Texture) {
+  const t = src.clone();
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+const lightmaps = new Map<string, THREE.Texture>();
+function lightmapOf(group: BakeGroup, tex: Map<string, THREE.Texture>) {
+  let t = lightmaps.get(group);
+  if (!t) {
+    t = tex.get(`lm_${group}`)!.clone();
+    t.channel = 1; // TEXCOORD_1
+    t.colorSpace = THREE.NoColorSpace;
+    t.needsUpdate = true;
+    lightmaps.set(group, t);
+  }
+  return t;
+}
+
+/** 라이트맵 재질: T_<텍스처>, P_<그림>, M_flat. colorScale: 꼭짓점 색을 1 이하로 담느라 나눈 값 (optimize-models.mjs) */
+function buildLightmapped(name: string, group: BakeGroup, tex: Map<string, THREE.Texture>, colorScale: number) {
+  const info = BAKED[group]!;
+  const id = name.slice(2);
+  const map = name.startsWith("T_") ? repeated(tex.get(`${id}_col`)!) : name.startsWith("P_") ? printed(tex.get(`${id}_print`)!) : null;
+  const m = new THREE.MeshBasicMaterial({
+    name,
+    color: new THREE.Color(1, 1, 1).multiplyScalar(colorScale),
+    map,
+    lightMap: lightmapOf(group, tex),
+    lightMapIntensity: info.scale,
+    vertexColors: true,
+  });
+  // 등 빛이 비쳐 보이는 갓 (리넨): 같은 텍스처 세트를 쓰는 재질 중 lampGlow가 있으면 발광을 더한다
+  const glow = name.startsWith("T_") && Object.values(SPECS).some((s) => s.tex === id && s.lampGlow) ? new THREE.Color(0, 0, 0) : null;
+  if (glow) m.userData.glow = glow;
+  bakedShader(m, info.gamma, glow);
+  return m;
+}
+
+/** 꼭짓점에 구운 재질 (잎·덩굴): 꼭짓점 색 = AO × 조도 × 잎 색 / scale */
+function buildVertexLit(name: string, spec: Spec, tex: Map<string, THREE.Texture>, scale: number) {
+  const m = new THREE.MeshBasicMaterial({
+    name,
+    color: new THREE.Color(spec.color).multiplyScalar(((spec.gain ?? 1) * scale) / Math.PI),
+    map: spec.tex ? placed(tex.get(`${spec.tex}_col`)!, spec, true) : null,
+    vertexColors: true,
+    side: spec.double ? THREE.DoubleSide : THREE.FrontSide,
+  });
+  bakedShader(m, null, null);
+  return m;
+}
+
+// ---------------------------------------------------------------- 실시간 조명 재질 (굽지 않은 묶음)
 function build(name: string, spec: Spec, tex: Map<string, THREE.Texture>, vertexColors: boolean) {
   const map = spec.print
     ? printed(tex.get(`${spec.print}_print`)!)
@@ -292,16 +302,35 @@ function applyVariant(pairs: [THREE.Mesh, THREE.Material][], pbr: boolean, leaf:
 
 /** GLB 장면의 M_* 재질을 바꾼다. 텍스처를 다 읽을 때까지 Suspense로 기다린다. 등 빛을 받는 재질 목록을 돌려준다.
  *  실험실 "모델 재질 PBR 비교"를 켜면 같은 텍스처의 MeshStandardMaterial로 바꿔 그린다. */
-export function useSceneMaterials(scene: THREE.Object3D) {
+export function useSceneMaterials(scene: THREE.Object3D, group: BakeGroup) {
   const gl = useThree((s) => s.gl);
   const tex = use(loadTextures(gl));
   const result = useMemo(() => {
-    const lampDriven: THREE.MeshLambertMaterial[] = [];
+    // 등 색·세기를 따라 발광하는 갓. 실시간 재질은 emissive, 구운 재질은 uGlow (같은 Color를 고친다)
+    const lampDriven: { emissive: THREE.Color }[] = [];
     const pairs: [THREE.Mesh, THREE.Material][] = [];
+    const vertexScale = BAKED.vertex?.[group] ?? {};
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const src = mesh.material as THREE.Material;
+      // 구운 묶음: 라이트맵 재질(T_, P_, M_flat) 또는 꼭짓점에 구운 재질
+      const lightmapped = mesh.geometry.getAttribute("uv1") && /^(T_|P_|M_flat$)/.test(src.name);
+      if (lightmapped || vertexScale[src.name]) {
+        const colorScale = (src.userData.colorScale as number | undefined) ?? 1;
+        const key = `${group}|${src.name}|${colorScale}`;
+        let m = cache.get(key);
+        if (!m) {
+          m = lightmapped
+            ? buildLightmapped(src.name, group, tex, colorScale)
+            : buildVertexLit(src.name, SPECS[src.name], tex, vertexScale[src.name]);
+          cache.set(key, m);
+        }
+        mesh.material = m;
+        const glow = m.userData.glow as THREE.Color | undefined;
+        if (glow && !lampDriven.some((d) => d.emissive === glow)) lampDriven.push({ emissive: glow });
+        return;
+      }
       const spec = SPECS[src.name];
       if (!spec) return;
       const vc = !!mesh.geometry.getAttribute("color");
@@ -316,11 +345,11 @@ export function useSceneMaterials(scene: THREE.Object3D) {
       }
       mesh.material = m;
       pairs.push([mesh, m]);
-      if (m.userData.lampGlow && !lampDriven.includes(m as THREE.MeshLambertMaterial))
-        lampDriven.push(m as THREE.MeshLambertMaterial);
+      const lambert = m as THREE.MeshLambertMaterial;
+      if (m.userData.lampGlow && !lampDriven.some((d) => d.emissive === lambert.emissive)) lampDriven.push(lambert);
     });
     return { lampDriven, pairs };
-  }, [scene, tex]);
+  }, [scene, tex, group]);
   const pbr = useLab((s) => s.pbrModels);
   const leaf = useLab((s) => s.scene.leafShader);
   useEffect(() => applyVariant(result.pairs, pbr, leaf), [pbr, leaf, result]);

@@ -40,7 +40,7 @@ function useGlowMaterials(scene: THREE.Object3D) {
       if (!mesh.isMesh) return;
       const src = mesh.material as THREE.Material;
       if (!src.name.startsWith("E_")) return;
-      if (mesh.name === "DESK_lamp_bulb") {
+      if (src.name === "E_lamp_desk") {
         desk ??= new THREE.MeshBasicMaterial({ name: "E_lamp_desk" });
         mesh.material = desk;
         return;
@@ -74,7 +74,7 @@ function useGardenGlow(materials: THREE.MeshBasicMaterial[]) {
 function useLampGlow(
   materials: THREE.MeshBasicMaterial[],
   desk: THREE.MeshBasicMaterial | null,
-  shades: THREE.MeshLambertMaterial[],
+  shades: { emissive: THREE.Color }[],
 ) {
   // 값이 같아도 재질 목록이 바뀌면 다시 칠한다. 값만 보면 처음 칠한 뒤 새로 만든 재질(같은 값)이 발광 0으로 남는다
   const last = useRef<{ key: string; lists: unknown[] }>({ key: "", lists: [] });
@@ -95,7 +95,7 @@ function useLampGlow(
 
 export function Pavilion() {
   const { scene } = useSceneGLTF(URL.pavilion);
-  useSceneMaterials(scene);
+  useSceneMaterials(scene, "pavilion");
   // 지붕은 물튀김을 받는 면이라 따로 Splashes에 넣는다 (위를 향한 면에서만 튄다)
   const roof = useMemo(() => scene.getObjectByName("PAV_roof"), [scene]);
   return (
@@ -119,14 +119,14 @@ export function Pavilion() {
 // 덩굴은 잎이 많아 반사 레이어에 올리지 않는다 (물웅덩이에는 정자 틀만 비친다)
 export function Vines() {
   const { scene } = useSceneGLTF(URL.vines);
-  useSceneMaterials(scene);
+  useSceneMaterials(scene, "vines");
   return <primitive object={scene} />;
 }
 
 // 책상 세트는 정자 안이라 물웅덩이에 비치지 않는다. 반사 레이어에 올리지 않는다
 export function DeskSet() {
   const { scene } = useSceneGLTF(URL.desk);
-  const shades = useSceneMaterials(scene);
+  const shades = useSceneMaterials(scene, "desk");
   const { lamp, desk } = useGlowMaterials(scene);
   useLampGlow(lamp, desk, shades);
   return <primitive object={scene} />;
@@ -135,13 +135,13 @@ export function DeskSet() {
 // 실내 소품도 정자 안이라 반사 레이어에 올리지 않는다. 발광 재질은 없다 (실제 조명을 더하지 않았다)
 export function Room() {
   const { scene } = useSceneGLTF(URL.room);
-  useSceneMaterials(scene);
+  useSceneMaterials(scene, "room");
   return <primitive object={scene} />;
 }
 
 export function Outdoor() {
   const { scene } = useSceneGLTF(URL.outdoor);
-  useSceneMaterials(scene);
+  useSceneMaterials(scene, "outdoor");
   const { garden } = useGlowMaterials(scene);
   useGardenGlow(garden);
   return (

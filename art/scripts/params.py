@@ -181,3 +181,29 @@ DECIMATE = {
     "PAV_step": 4000,
     "PAV_steel": 12000,  # 강철 철물: 0.8mm 베벨 면이 대부분이라 먼저 접힌다
 }
+# 베이크에서 면마다 다르게 다룰 부품 (35가 합치기 전에 face 속성으로 적어 둔다, 50_bake.py가 읽는다)
+# bake_noshadow: 빛을 가리지 않는다. 앱(DeskShadows.tsx)도 이 부품은 그림자를 드리우지 않았다 (빛이 갓·전구 안에 있다)
+BAKE_NO_SHADOW = ["DESK_lamp_shade", "DESK_lamp_bulb", "DESK_pendant", "DESK_pendant_metal", "DESK_pendant_bulb",
+                  "DESK_pendant_cord"]
+# bake_cap: 광원 바로 옆이라 받는 직접광을 빛마다 상한으로 자른다 (앱 materials.ts CAPPED_MESHES). 1 = 펜던트, 2 = 스탠드
+BAKE_CAP = {"DESK_pendant": 1, "DESK_pendant_metal": 1, "DESK_lamp_shade": 2}
+# 라이트맵 아틀라스 (45_lightmap_uv.py, 50_bake.py). 묶음마다 한 장. weight: 텍셀 밀도 배율 (홈 화면에서 가까이 보이는 면을 높인다)
+LIGHTMAP = {
+    "DESK": {"res": 2048, "weight": {"DESK_desk": 1.5, "DESK_pad": 2.0, "DESK_sketchbook": 2.0, "DESK_sticky": 2.0,
+                                     "DESK_mug": 1.5, "DESK_plant": 1.5, "DESK_chair": 0.6, "DESK_pendant": 0.6}},
+    "PAVILION": {"res": 2048, "weight": {"PAV_deck": 1.5, "PAV_roof": 0.4}},
+    "ROOM": {"res": 2048, "weight": {}},
+    "OUTDOOR": {"res": 1024, "weight": {}},
+}
+LIGHTMAP_PAD = 4  # 섬 사이 여백 (px)
+# 라이트맵 합성 (55_compose.py): 앱 lab 기본값 (src/features/lab/store.ts). 바꾸면 55만 다시 돌린다 (다시 굽지 않는다)
+# 위치는 Blender 등 오브젝트(LAMP_pendant, LAMP_desk = layout.json lamps)를 쓴다. 색은 sRGB hex (three처럼 선형으로 바꿔 쓴다)
+BAKE_LIGHTS = {
+    "pendant": {"lamp": "LAMP_pendant", "color": "#ffc285", "intensity": 6.0, "distance": 7.0, "decay": 1.8,
+                "shadow": 0.5, "cap": 8.0},  # shadow = pendantShadowIntensity, cap = lampLightCap
+    "desk": {"lamp": "LAMP_desk", "color": "#ffc285", "intensity": 2.5, "distance": 1.6, "decay": 1.8,
+             "shadow": 1.0, "cap": 30.0},  # cap = deskLightCap
+    "moon": {"color": "#9fb4ff", "intensity": 1.6, "az": -115.2 + 120, "el": 26.0},  # moonAz + skyRotation, moonEl
+    "hemi": {"sky": "#1d2a4d", "ground": "#05070a", "intensity": 0.5},
+    "ao": {"floor": 0.32, "gamma": 0.85},  # 60_export.py의 꼭짓점 AO와 같은 다듬기
+}
