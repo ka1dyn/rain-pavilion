@@ -239,7 +239,7 @@ shade_obj = shade.finish()
 bulb = geo.Part("DESK_lamp_bulb", col, desk_root, seed=123)
 bulb.lathe([(r * BULB_K, h * BULB_K) for r, h in
             [(0.0, 0.0), (0.010, 0.002), (0.020, 0.012), (0.024, 0.026), (0.022, 0.040), (0.014, 0.050), (0.0, 0.053)]],
-           "E_lamp", base=bulb_base, axis=shade_dir, segments=24)
+           "E_lamp_desk", base=bulb_base, axis=shade_dir, segments=24)
 bulb.finish()
 # 천 전선: 받침 뒤에서 책상 위를 지나 뒤 모서리로 넘어가 바닥까지
 cable = geo.Part("DESK_lamp_cable", col, desk_root, seed=124)

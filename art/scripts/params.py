@@ -154,3 +154,30 @@ FIREWOOD = {"pos": (-2.10, -0.80), "len": 1.30, "depth": 0.34, "height": 0.86}
 
 # 덩굴 뿌리 자리의 땅 덮는 무리 (x, z, 반지름). 잔디가 뚫고 나오지 않게 layout.json에서 비운다
 VINE_PATCHES = [(-1.95, 1.86, 0.42), (1.95, -1.86, 0.34), (1.94, 1.84, 0.22)]
+
+# ---------------------------------------------------------------- 베이크 준비 (35_consolidate.py, 40_optimize.py)
+# 사물 하나 = 오브젝트 하나. {합친 이름: [합칠 오브젝트, ...]} (첫 오브젝트에 나머지를 합친다. 모디파이어는 적용한다)
+# 잎 메시(leaf_data)는 꼭짓점 색에 따로 굽고 꼭짓점 수가 원본과 같아야 해서 합치지 않는다.
+# PAV_roof는 앱의 물튀김(Splashes)이 이름으로 찾으므로 따로 둔다.
+THINGS = {
+    "DESK_desk": ["DESK_desk", "DESK_pull"],
+    "DESK_chair": ["DESK_chair", "DESK_seat"],
+    "DESK_lamp": ["DESK_lamp", "DESK_lamp_shade", "DESK_lamp_bulb", "DESK_lamp_cable"],
+    "DESK_pendant": ["DESK_pendant", "DESK_pendant_metal", "DESK_pendant_bulb", "DESK_pendant_cord"],
+    "LOUNGE_chair": ["LOUNGE_frame", "LOUNGE_cushions", "LOUNGE_blanket"],
+    "ROOM_crates": ["ROOM_crates", "ROOM_crate_things"],
+    "PAV_deck": ["PAV_deck", "PAV_screws"],
+    "OUT_light_0": ["OUT_light_0", "OUT_light_glow_0"],
+    "OUT_light_1": ["OUT_light_1", "OUT_light_glow_1"],
+    "OUT_bench": ["OUT_bench", "OUT_bench_frame"],
+    "OUT_firewood": ["OUT_firewood", "OUT_firewood_rack"],
+}
+# 면 줄이기 목표 (삼각형 수). 모디파이어 적용 뒤 Decimate(collapse)로 줄인다. 홈 화면에 가까운 것은 줄이지 않는다
+DECIMATE = {
+    "DESK_chair": 4000,  # 종이끈 좌판 (홈 화면에서는 가려진다)
+    "LOUNGE_chair": 7000,
+    "ROOM_telescope": 12000,
+    "OUT_stones": 9000,
+    "PAV_step": 4000,
+    "PAV_steel": 12000,  # 강철 철물: 0.8mm 베벨 면이 대부분이라 먼저 접힌다
+}
