@@ -112,14 +112,11 @@ export interface SceneLab {
   terrainOpaque: boolean; // 돌 지형을 불투명으로 그리고 가장자리는 어두운 색으로 섞는다
   skyLast: boolean; // 하늘을 불투명 물체 중 마지막에 그려 가려진 픽셀을 건너뛴다
   grainSingle: boolean; // 그레인을 블렌딩 한 번으로 그리는 근사 방식 (effects/Grain.tsx)
-  // 조명
+  // 조명. 11-26부터 장면 모델(정자·덩굴·가구·실외)은 이 값의 기본값으로 구운 라이트맵을 쓴다 (art/scripts/params.py BAKE_LIGHTS).
+  // 여기 값은 맥북·땅(실시간)과 잔디·수면의 흉내 낸 등빛에만 닿는다. 그림자·잎 셰이더·갓 상한은 라이트맵에 들어 있다.
   moonOn: boolean; // 달(방향광)
   lampOn: boolean; // 정자 펜던트 등. 끄면 잔디·수면에 흉내 낸 등 빛과 펜던트·스탠드 발광도 같이 끈다
   deskLampOn: boolean; // 책상 스탠드 점광원 (발광 모양은 lampOn을 따른다)
-  deskShadows: boolean; // 책상 소품 그림자 (펜던트·스탠드가 드리운다, light/DeskShadows.tsx)
-  shadowSoft: number; // 그림자 가장자리 부드러움 (PCF 반지름)
-  pendantShadows: boolean; // 펜던트도 그림자를 드리울지. 켬이 기본 (11-26, 홈에서 +0.8ms, 스탠드만이면 +0.2ms)
-  pendantShadowIntensity: number; // 펜던트 그림자 진하기 (0 = 없음, 1 = 빛을 다 막음). 간접광이 없어 1이면 바닥 그림자가 거의 검다
   deskLampIntensity: number;
   lampType: "point" | "rect"; // point: 점광원, rect: RectAreaLight (기존 씬 방식, 아래를 향한 사각 면광원)
   rectIntensity: number; // RectAreaLight 세기 (점광원과 단위가 달라 따로 둔다. 기존 씬 3)
@@ -140,19 +137,12 @@ export interface SceneLab {
   hemiGround: string; // 하늘빛 아래쪽(땅) 색
   bulbGlow: number; // 펜던트 전구 발광 밝기 (등 세기가 LAMP_REF일 때 값, 세기에 비례)
   deskBulbGlow: number; // 책상 스탠드 전구 발광 밝기 (스탠드 세기가 DESK_LAMP_REF일 때 값, 세기에 비례)
-  lampLightCap: number; // 펜던트 갓·받침이 받는 직접광 상한. 광원 바로 옆이라 진하게 타는 것을 막는다
-  deskLightCap: number; // 책상 스탠드 갓이 받는 직접광 상한. 갓 안쪽이 하얗게 타서 전구 모양이 묻히는 것을 막는다
   shadeGlow: number; // 리넨 갓에 비쳐 보이는 등빛 (등 세기가 LAMP_REF일 때 값, 세기에 비례)
   gardenColor: string; // 길가 정원등 발광 색
   gardenGlow: number; // 길가 정원등 발광 밝기
   grassLampGlow: number; // 잔디 잎끝에 더하는 등빛 배율 (조명 없는 셰이더라 흉내 낸다)
   waterLampGlow: number; // 수면에 번지는 등빛 배율
   lightningEnvFlash: number; // 번개 섬광 1일 때 더하는 환경맵 세기
-  // 덩굴 잎 셰이더 (models/materials.ts). 끄면 같은 색의 기본 Phong 잎으로 그린다
-  leafShader: boolean;
-  leafTrans: number; // 잎 뒤에서 오는 빛이 비쳐 나오는 정도
-  leafGlint: number; // 젖은 잎의 좁은 반짝임 세기
-  leafTint: string; // 잎을 비쳐 나온 빛의 색조
 }
 
 // 오프닝 제목 퇴장 방향 (intro/OpeningTitle.tsx). 둘 다 아래에서 솟는다
@@ -167,7 +157,6 @@ export interface LabState {
   dpr: "default" | number;
   post: boolean;
   lambert: boolean; // 재질 Lambert 테스트: 맥북을 뺀 PBR 재질을 Lambert 사본으로 바꾼다 (LabMaterials.tsx)
-  pbrModels: boolean; // 장면 모델(정자·덩굴·가구·실외)을 같은 텍스처의 MeshStandardMaterial로 바꿔 비교한다 (models/materials.ts)
   environment: boolean;
   // 오프닝 제목 (intro/OpeningTitle.tsx)
   titleSize: number; // 글자 크기 배율. 1 = min(16vh, 11vw)
@@ -198,7 +187,6 @@ export const useLab = create<LabState>(() => ({
   dpr: "default",
   post: false,
   lambert: false,
-  pbrModels: false,
   // 11-25: Bebas Neue 대문자, 크게, 세로로 조금 늘린 흰 글자 (질감 없이)로 결정.
   // 이전(11-23): Pretendard Bold, 크기·세로 1, 누런 노랑 #f0b63a + 돌 질감. 그 전 시안: 진한 파랑 #4f86f0
   titleSize: 1.7,
@@ -331,17 +319,9 @@ export const useLab = create<LabState>(() => ({
     lampColor: "#ffc285",
     lampPos: LAYOUT.lamps.pendant, // 펜던트 갓 안 (layout.json)
     deskLampOn: true,
-    deskShadows: true, // 11-26: 스탠드 조명 그림자 (홈 +0.2ms)
-    shadowSoft: 3,
-    pendantShadows: true, // 11-26: 켬 (실내 소품·바닥 그림자). 홈 +0.8ms였다 (끔일 때 대비)
-    pendantShadowIntensity: 0.5, // 11-26: 데크 바닥 그림자가 너무 진해서 반만 가린다 (튀는 빛을 흉내)
     deskLampIntensity: DESK_LAMP_REF, // 11-23: 0.35 -> 2.5
     hemiIntensity: 0.5, // 0.35 -> 0.5: 탄화목 틀이 하늘빛에 윤곽이 보이게
     envIntensity: 0.12,
-    leafShader: true,
-    leafTrans: 0.8,
-    leafGlint: 0.5,
-    leafTint: "#e4ff7a",
     moonColor: "#9fb4ff",
     lampDistance: 7,
     lampDecay: 1.8, // 11-26: 2 -> 1.8 (멀리까지 조금 더 밝게)
@@ -349,8 +329,6 @@ export const useLab = create<LabState>(() => ({
     hemiSky: "#1d2a4d",
     hemiGround: "#05070a",
     deskBulbGlow: 3.3, // 펜던트 전구와 따로 정한다. 기본은 예전과 같은 밝기
-    lampLightCap: 8,
-    deskLightCap: 30,
     bulbGlow: 3.3, // 기준을 세기 4 -> 6으로 옮기며 2.2 × 6/4 (모습은 같다)
     shadeGlow: 0.5, // 11-23: 세기 6 기준 0.5
     gardenColor: "#ffb36b",

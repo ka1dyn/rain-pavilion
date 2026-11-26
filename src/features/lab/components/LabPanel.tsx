@@ -91,6 +91,8 @@ export default function LabPanel() {
         },
       },
     }),
+    // 11-26: 장면 모델(정자·덩굴·가구·실외)의 조명·그림자는 이 기본값으로 구운 라이트맵이다 (art/scripts/params.py BAKE_LIGHTS).
+    //   여기 슬라이더는 맥북·땅(실시간)과 잔디·수면의 흉내 낸 등빛, 전구·갓·정원등 발광에만 닿는다
     조명: folder({
       "달·하늘빛": folder({
         "달 켜기": true,
@@ -119,35 +121,18 @@ export default function LabPanel() {
         "책상 스탠드 세기": { value: DESK_LAMP_REF, min: 0, max: 6, step: 0.05 },
         "책상 스탠드 거리 (m)": { value: 1.6, min: 0, max: 6, step: 0.05 },
       }),
-      // 11-26: 책상 소품 그림자 (light/DeskShadows.tsx). 그림자 맵은 설정을 바꿀 때만 다시 그린다
-      그림자: folder({
-        "책상 그림자": true,
-        "그림자 부드러움": { value: 3, min: 0, max: 10, step: 0.5 },
-        // 펜던트 그림자는 책상·패드·맥북·바닥 넓은 면이 읽어 비싸다 (홈 +0.8ms). 스탠드만은 +0.2ms
-        "펜던트 그림자": true,
-        "펜던트 그림자 진하기": { value: 0.5, min: 0, max: 1, step: 0.05 },
-      }),
       발광: folder({
         // 라벨의 6은 LAMP_REF (기본 등 세기). 그 세기일 때의 밝기이고 등 세기에 비례한다
         "전구 발광 (등 세기 6 기준)": { value: 3.3, min: 0, max: 10, step: 0.05 },
         "갓 발광 (등 세기 6 기준)": { value: 0.5, min: 0, max: 3, step: 0.05 },
         "스탠드 전구 발광 (스탠드 세기 2.5 기준)": { value: 3.3, min: 0, max: 10, step: 0.05 },
-        "펜던트 갓 직접광 상한": { value: 8, min: 0.2, max: 20, step: 0.1 },
-        "스탠드 갓 직접광 상한": { value: 30, min: 0.2, max: 100, step: 0.5 },
         "정원등 색": "#ffb36b",
         "정원등 발광": { value: 1.0, min: 0, max: 4, step: 0.05 },
         "잔디에 비친 등빛": { value: 0.05, min: 0, max: 0.3, step: 0.005 },
         "수면에 비친 등빛": { value: 0.02, min: 0, max: 0.2, step: 0.005 },
       }),
-      잎: folder({
-        "잎 셰이더 (투과·젖은 반짝임)": true,
-        "잎 투과": { value: 0.8, min: 0, max: 3, step: 0.05 },
-        "잎 투과 색": "#e4ff7a",
-        "잎 젖은 반짝임": { value: 0.5, min: 0, max: 3, step: 0.05 },
-      }),
       "재질 비교": folder({
         "재질 Lambert 테스트 (맥북 제외)": false,
-        "모델 재질 PBR 비교 (같은 텍스처)": false,
       }),
     }),
     "노이즈 효과": folder({
@@ -381,7 +366,6 @@ export default function LabPanel() {
       dpr: v.DPR as "default" | number,
       post: v["후처리 (Bloom + 대비)"],
       lambert: v["재질 Lambert 테스트 (맥북 제외)"],
-      pbrModels: v["모델 재질 PBR 비교 (같은 텍스처)"],
       environment: v["환경맵 켜기"],
       models: {
         pavilion: v["정자 (+물튀김)"],
@@ -495,17 +479,9 @@ export default function LabPanel() {
         lampColor: v["등 색"],
         lampPos: v["등 위치"] as [number, number, number],
         deskLampOn: v["책상 스탠드 켜기"],
-        deskShadows: v["책상 그림자"],
-        shadowSoft: v["그림자 부드러움"],
-        pendantShadows: v["펜던트 그림자"],
-        pendantShadowIntensity: v["펜던트 그림자 진하기"],
         deskLampIntensity: v["책상 스탠드 세기"],
         hemiIntensity: v["하늘빛"],
         envIntensity: v["환경맵 세기"],
-        leafShader: v["잎 셰이더 (투과·젖은 반짝임)"],
-        leafTrans: v["잎 투과"],
-        leafGlint: v["잎 젖은 반짝임"],
-        leafTint: v["잎 투과 색"],
         moonColor: v["달빛 색"],
         lampDistance: v["등 거리 (m, 0 = 끝없음)"],
         lampDecay: v["등 감쇠 (펜던트·스탠드)"],
@@ -515,8 +491,6 @@ export default function LabPanel() {
         bulbGlow: v["전구 발광 (등 세기 6 기준)"],
         shadeGlow: v["갓 발광 (등 세기 6 기준)"],
         deskBulbGlow: v["스탠드 전구 발광 (스탠드 세기 2.5 기준)"],
-        lampLightCap: v["펜던트 갓 직접광 상한"],
-        deskLightCap: v["스탠드 갓 직접광 상한"],
         gardenColor: v["정원등 색"],
         gardenGlow: v["정원등 발광"],
         grassLampGlow: v["잔디에 비친 등빛"],
