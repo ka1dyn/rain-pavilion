@@ -7,7 +7,8 @@ OUT_DIR가 기본 art/export/. layout.json은 앱(src/features/scene/models/layo
 - 긴 모서리를 25cm 간격으로 나눈다: 꼭짓점 AO가 판 가운데에도 맺히게 (덩굴은 빼고)
 - 짧은 거리 AO를 Cycles로 꼭짓점 색(COLOR_0)에 굽는다. 앱 재질은 vertexColors로 기본색에 곱한다.
   three의 aoMap은 간접광에만 걸려 등·달빛 같은 직접광에서는 틈이 밝게 뜨기 때문이다. 실행 중 비용은 0이다.
-- 잎은 AO에 잎마다 다른 초록(어린 잎은 연하게)을 곱해 넣는다.
+- 잎(점 속성 leaf_data가 있는 메시: 덩굴, 화분 식물)은 AO에 잎마다 다른 초록(어린 잎은 연하게)을 곱해 넣는다.
+  잎 메시는 나누지 않는다. 꼭짓점 수가 원본과 같아야 leaf_data를 꼭짓점마다 옮길 수 있다.
 원본은 굽는 동안 숨기고, 끝나면 사본을 지우고 이름과 표시를 되돌린다.
 """
 
@@ -24,7 +25,8 @@ import numpy as np
 import lib
 import params as P
 
-GROUPS = {"PAVILION": "pavilion", "VINES": "vines", "DESK": "desk", "OUTDOOR": "outdoor"}
+# DESK: 홈 화면의 책상 세트, ROOM: 탐험 화면의 실내 소품 (라운지 의자·협탁, 27_room.py)
+GROUPS = {"PAVILION": "pavilion", "VINES": "vines", "DESK": "desk", "ROOM": "room", "OUTDOOR": "outdoor"}
 # 일부 묶음만 내보낼 때: ONLY = {"desk"} (나머지 GLB는 그대로 둔다. AO는 원본을 가리지 않은 다른 묶음도 받아 같은 값이 나온다)
 ONLY = globals().get("ONLY")
 if ONLY:
@@ -69,7 +71,7 @@ def make_copies():
         for o in objs:
             me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
             me.transform(o.matrix_world)
-            if col_name != "VINES":
+            if col_name != "VINES" and "leaf_data" not in o.data.color_attributes:
                 densify(me)
             name = o.name
             o.name = name + "__src"
@@ -109,20 +111,16 @@ def bake_ao(objs):
         c = c.reshape(-1, 4)
         ao = np.clip(c[:, 0], 0, 1) ** 0.85
         ao = 0.32 + 0.68 * ao
-        if o.name.startswith("VINE_leaves"):
+        src = bpy.data.objects[o.name + "__src"].data
+        if "leaf_data" in src.color_attributes:
             rng = random.Random(o.name)
-            # 잎 하나 = 꼭짓점 묶음. leaf_data(나이) 대신 꼭짓점 순서로 잎마다 같은 색을 준다
-            src = bpy.data.objects[o.name + "__src"].data
+            # 잎 하나 = 꼭짓점 묶음. leaf_data(나이, 무작위)로 잎마다 같은 색을 준다
             n_src = len(src.vertices)
-            age = np.ones(n_src, dtype=np.float32)
-            if "leaf_data" in src.color_attributes:
-                d = np.zeros(n_src * 4, dtype=np.float32)
-                src.color_attributes["leaf_data"].data.foreach_get("color", d)
-                d = d.reshape(-1, 4)
-                age, rnd = d[:, 0], d[:, 1]
-            else:
-                rnd = np.zeros(n_src, dtype=np.float32)
-            old = np.array(LEAF_OLD, dtype=np.float32)[(rnd * len(LEAF_OLD)).astype(int) % len(LEAF_OLD)]
+            d = np.zeros(n_src * 4, dtype=np.float32)
+            src.color_attributes["leaf_data"].data.foreach_get("color", d)
+            d = d.reshape(-1, 4)
+            age, rnd = d[:, 0], d[:, 1]
+            old =np.array(LEAF_OLD, dtype=np.float32)[(rnd * len(LEAF_OLD)).astype(int) % len(LEAF_OLD)]
             young = np.array(LEAF_YOUNG, dtype=np.float32)
             t = (1 - np.clip(age, 0, 1))[:, None] ** 1.5
             tint = old * (1 - t) + young * t

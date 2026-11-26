@@ -26,7 +26,7 @@ scene.unit_settings.scale_length = 1.0
 REF = lib.collection("REF")
 CAMS = lib.collection("CAMS")
 LIGHTS = lib.collection("LIGHTS")
-for name in ("PAVILION", "VINES", "DESK", "OUTDOOR"):
+for name in ("PAVILION", "VINES", "DESK", "ROOM", "OUTDOOR"):
     lib.collection(name)
 
 # ---------------------------------------------------------------- 참고 지형

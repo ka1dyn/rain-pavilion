@@ -58,7 +58,8 @@ export default function LabPanel() {
     모델: folder({
       "정자 (+물튀김)": true,
       덩굴: true,
-      "실내 가구 (책상·라운지)": true,
+      "책상 세트": true,
+      "실내 소품 (라운지·상자 선반·망원경 등)": true,
       "실외 소품": true,
       "맥북 + 화면": true,
       "구름 (반투명)": false,
@@ -109,7 +110,7 @@ export default function LabPanel() {
         "등 색": "#ffc285",
         "등 위치": { value: LAYOUT.lamps.pendant, step: 0.05 },
         "등 거리 (m, 0 = 끝없음)": { value: 7, min: 0, max: 20, step: 0.1 },
-        "등 감쇠 (펜던트·스탠드)": { value: 2, min: 0, max: 3, step: 0.05 },
+        "등 감쇠 (펜던트·스탠드)": { value: 1.8, min: 0, max: 3, step: 0.05 },
         "사각 조명 세기": { value: 3, min: 0, max: 20, step: 0.1 },
         "사각 조명 크기 (m)": { value: 2.8, min: 0.2, max: 5, step: 0.1 },
       }),
@@ -117,6 +118,14 @@ export default function LabPanel() {
         "책상 스탠드 켜기": true,
         "책상 스탠드 세기": { value: DESK_LAMP_REF, min: 0, max: 6, step: 0.05 },
         "책상 스탠드 거리 (m)": { value: 1.6, min: 0, max: 6, step: 0.05 },
+      }),
+      // 11-26: 책상 소품 그림자 (light/DeskShadows.tsx). 그림자 맵은 설정을 바꿀 때만 다시 그린다
+      그림자: folder({
+        "책상 그림자": true,
+        "그림자 부드러움": { value: 3, min: 0, max: 10, step: 0.5 },
+        // 펜던트 그림자는 책상·패드·맥북·바닥 넓은 면이 읽어 비싸다 (홈 +0.8ms). 스탠드만은 +0.2ms
+        "펜던트 그림자": true,
+        "펜던트 그림자 진하기": { value: 0.5, min: 0, max: 1, step: 0.05 },
       }),
       발광: folder({
         // 라벨의 6은 LAMP_REF (기본 등 세기). 그 세기일 때의 밝기이고 등 세기에 비례한다
@@ -162,8 +171,8 @@ export default function LabPanel() {
       "홈 좌우 패닝 (m)": { value: 0, min: -0.5, max: 0.5, step: 0.005 },
       "홈 위아래 패닝 (m)": { value: 0.01, min: -0.5, max: 0.5, step: 0.005 },
       "홈 위아래 패닝 - 세로 화면 (m)": { value: 0.15, min: -0.5, max: 0.5, step: 0.005 },
-      "달 방위 (°)": { value: -143, min: -180, max: 180, step: 0.5 },
-      "달 고도 (°)": { value: 18.5, min: 5, max: 70, step: 0.5 },
+      "달 방위 (°)": { value: -115.2, min: -180, max: 180, step: 0.5 },
+      "달 고도 (°)": { value: 26, min: 5, max: 70, step: 0.5 },
       "하늘 전체 회전 (°, 달·은하수·별 함께)": { value: 120, min: -180, max: 180, step: 0.5 },
     }),
     땅: folder({
@@ -378,7 +387,8 @@ export default function LabPanel() {
         pavilion: v["정자 (+물튀김)"],
         vines: v.덩굴,
         groundBase: v["돌 지형 (128×128 변위)"],
-        desk: v["실내 가구 (책상·라운지)"],
+        desk: v["책상 세트"],
+        room: v["실내 소품 (라운지·상자 선반·망원경 등)"],
         outdoor: v["실외 소품"],
         mac: v["맥북 + 화면"],
         clouds: v["구름 (반투명)"],
@@ -485,6 +495,10 @@ export default function LabPanel() {
         lampColor: v["등 색"],
         lampPos: v["등 위치"] as [number, number, number],
         deskLampOn: v["책상 스탠드 켜기"],
+        deskShadows: v["책상 그림자"],
+        shadowSoft: v["그림자 부드러움"],
+        pendantShadows: v["펜던트 그림자"],
+        pendantShadowIntensity: v["펜던트 그림자 진하기"],
         deskLampIntensity: v["책상 스탠드 세기"],
         hemiIntensity: v["하늘빛"],
         envIntensity: v["환경맵 세기"],

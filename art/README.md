@@ -11,15 +11,19 @@
 | `00_setup.py` | 단위, 컬렉션, 참고 지형과 맥북, 앱과 같은 카메라(홈·탐험·화면)와 조명, Cycles(Metal) 설정 |
 | `10_pavilion.py` | 데크(액자식 둘레 판, 나사, 장선), 자연석 계단, 탄화목 틀(기둥, 보, 트러스 3개, 버팀대, 띠장, 살창), 서까래, V홈 천장 판, 징크 지붕, 강철 철물 |
 | `15_vines.py` | 덩굴 3그루 (`vines.py`가 생장 계산). 기둥을 감고 올라 보·처마로 뻗고 덩굴손이 늘어진다. 홈·탐험 카메라의 금지 구역(제목 뒤, 맥북 둘레, 입구 가운데)에는 잎을 두지 않는다 |
-| `20_desk.py` | 책상(얕은 서랍), 의자(종이끈 엮은 좌판, 앉는 쪽으로 오목한 등받이), 스탠드, 펜던트, 머그, 양장 책, 노트와 펜. 참고 맥북과 카메라를 새 책상 높이로 옮긴다 |
-| `25_lounge.py` | 라운지 의자(가죽 방석, 팔걸이에 걸친 울 담요: 주름 넣은 단면으로 바로 만들고 방석 면에 붙인다)와 협탁(찻주전자, 찻잔, 엎어 둔 책). DESK 컬렉션에 더한다 |
+| `20_desk.py` | 책상(얕은 서랍), 의자(종이끈 엮은 좌판, 앉는 쪽으로 오목한 등받이, 책상 오른쪽 끝에 비스듬히), 스탠드, 펜던트, 머그, 데스크 패드, 펼친 스케치북, 포스트잇, 헤드폰과 거치대, 스탠드 앞 화분(스킨답서스). 참고 맥북과 카메라를 새 책상 높이로 옮긴다. DESK 컬렉션(desk.glb, 홈 화면의 책상 세트) |
+| `25_lounge.py` | 라운지 의자(가죽 방석, 팔걸이에 걸친 울 담요: 주름 넣은 단면으로 바로 만들고 방석 면에 붙인다)와 협탁(찻주전자, 찻잔, 엎어 둔 책). ROOM 컬렉션에 넣는다 |
+| `27_room.py` | 실내 소품: 나무 상자 선반(LP·책·작은 화분), 망원경(`art/import/telescope_1k.glb`를 가져와 크기·방향을 맞추고 면을 줄인다), 입구 코이어 발매트. ROOM 컬렉션(room.glb, 탐험 화면) |
 | `30_outdoor.py` | 자연석 디딤돌, 길가 정원등 2개, 벤치, 통나무와 쪼갠 장작 |
-| `60_export.py` | 묶음별 GLB(`art/export/`)와 `src/features/scene/models/layout.json` |
+| `60_export.py` | 묶음별 GLB(`art/export/`: pavilion, vines, desk, room, outdoor)와 `src/features/scene/models/layout.json`. `ONLY = {"desk", "room"}`처럼 일부만 내보낼 수 있다 |
 | `npm run textures:build` | 저장소 루트에서 실행. `art/textures/`의 스캔 텍스처를 KTX2(색 ETC1S 1K, 노멀 UASTC 512)로 바꿔 `public/textures/scene/`에 쓴다 |
+| `node scripts/build-telescope-texture.mjs` | 저장소 루트에서 실행. 망원경 모델의 기본색 텍스처를 KTX2(ETC1S 1K)로 바꿔 `public/textures/scene/telescope.ktx2`에 쓴다 (앱 재질 M_telescope) |
 | `npm run models:optimize` | 저장소 루트에서 실행. `art/export/*.glb`를 meshopt로 압축해 `public/models/scene/`에 쓴다 |
-| `90_review.py` | 확인용 렌더 (중립 조명 + 점토 재질 또는 자리 표시 색). 끝나면 장면 설정을 되돌린다. `OUT`, `SHOTS`, `MODE`를 globals로 준다 |
+| `90_review.py` | 확인용 렌더 (중립 조명 + 점토 재질 또는 자리 표시 색). 끝나면 장면 설정을 되돌린다. `OUT`, `SHOTS`, `MODE`, `SIZE`, `LIGHTS`를 globals로 준다. `LIGHTS="night"`는 앱 기본 밤 조명(스탠드 2.5, 펜던트 6, 갓은 그림자 없음, 펜던트 그림자 끔)으로 홈 화면 그림자를 미리 본다 |
 
 - 00부터 60까지 이 순서로 한 번에 실행하면 처음부터 다시 만들어진다. 덩굴 금지 구역은 홈 카메라를 쓰므로 00이 카메라를 새 맥북 높이에 둔다.
+- 식물(`plants.py`: 스킨답서스)은 덩굴 잎 코드(`vines.leaf_template`, `vines.build_leaves`)로 잎을 만들고 점 속성 `leaf_data`를 붙인다. 60이 이 속성이 있는 메시마다 잎 색을 굽고, 이런 메시는 나누지 않는다.
+- 홈 카메라는 정자 안 앞 오른쪽(약 0.70, 1.21, 높이 1.51)에 서서 책상을 본다. 소품을 놓으면 `lib.report_home_view()`로 홈 화면(가로세로비 2.0·2.4, 포인터 시차 ±5cm)에 걸리는지 확인한다. 카메라 앞쪽은 양옆이라도 화면 아래 경계보다 높으면 걸린다.
 - 맞닿는 부재는 폭을 조금씩 다르게 둔다(평보 < 처마 보, ㅅ자보 < 평보). 같은 평면에서 겹치는 면은 화면에서 깜빡인다.
 - `geo.py`의 자리 표시 재질은 뒷면을 그리지 않는다(glTF `doubleSided: false`). 양면은 잎(`M_leaf`)뿐이다.
 - 재질은 Blender가 아니라 앱(`src/features/scene/models/materials.ts`)이 GLB 재질 이름(M_*)을 보고 만든다. Blender는 UV(미터 단위)와 꼭짓점 AO만 넘긴다.
@@ -33,8 +37,8 @@ Blender MCP에서 실행할 때:
 import sys, importlib
 P = "<저장소>/art/scripts"
 sys.path.insert(0, P)
-import lib, geo, params, vines
-for m in (lib, params, geo, vines):
+import lib, geo, params, vines, plants
+for m in (lib, params, geo, vines, plants):
     importlib.reload(m)
 exec(compile(open(f"{P}/10_pavilion.py").read(), "10_pavilion.py", "exec"), {"__name__": "__main__"})
 ```
@@ -45,7 +49,14 @@ exec(compile(open(f"{P}/10_pavilion.py").read(), "10_pavilion.py", "exec"), {"__
 |---|---|
 | `art/textures/` | Poly Haven 원본 텍스처 (다시 받을 수 있다) |
 | `art/bake/` | 구운 텍스처 |
+| `art/import/` | 사이트에서 받은 모델 원본 (`telescope_1k.glb`) |
 | `art/export/` | 최적화 전 GLB |
+
+## 가져온 모델
+
+| 모델 | 출처 | 라이선스 | 쓰는 곳 |
+|---|---|---|---|
+| Telescope (Francesco Coldesina) | [Sketchfab](https://sketchfab.com/3d-models/telescope-7220b6283360440fbbf8ccff08e25a7f) | CC BY 4.0 (출처 표시 필요) | 망원경 `ROOM_telescope`. 1k 텍스처판을 받아 `art/import/telescope_1k.glb`에 둔다 |
 
 ## 텍스처 출처
 

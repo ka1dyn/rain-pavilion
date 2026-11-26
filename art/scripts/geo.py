@@ -633,11 +633,25 @@ PLACEHOLDER_COLORS = {
     "M_hp_shell": (0.56, 0.52, 0.45),
     "M_hp_pad": (0.42, 0.38, 0.32),
     "M_hp_cloth": (0.05, 0.045, 0.04),
+    # 11-26 화분·실내 소품 (plants.py, 27_room.py)
+    "M_leaf_desk": (0.035, 0.085, 0.03),
+    "M_terracotta": (0.45, 0.17, 0.08),
+    "M_soil": (0.03, 0.02, 0.012),
+    "M_stem": (0.10, 0.14, 0.05),
+    "M_crate": (0.62, 0.50, 0.33),
+    "M_lp_a": (0.27, 0.05, 0.03),
+    "M_lp_b": (0.58, 0.32, 0.05),
+    "M_lp_c": (0.03, 0.07, 0.10),
+    "M_vinyl": (0.006, 0.006, 0.007),
+    "M_book_c": (0.25, 0.19, 0.08),
+    "M_book_d": (0.05, 0.065, 0.11),
+    "M_coir": (0.32, 0.20, 0.08),
+    "M_telescope": (0.12, 0.10, 0.09),
     "E_lamp": (1.0, 0.75, 0.45),
     "E_light": (1.0, 0.75, 0.45),
 }
 # 양면으로 그릴 재질 (얇은 잎). 나머지는 뒷면을 그리지 않는다 (glTF doubleSided = false)
-DOUBLE_SIDED = {"M_leaf"}
+DOUBLE_SIDED = {"M_leaf", "M_leaf_desk"}
 
 
 def placeholder(name):
