@@ -14,6 +14,7 @@ export type ModelKey =
   | "vines"
   | "groundBase"
   | "desk"
+  | "room"
   | "outdoor"
   | "mac"
   | "clouds";
@@ -115,6 +116,10 @@ export interface SceneLab {
   moonOn: boolean; // 달(방향광)
   lampOn: boolean; // 정자 펜던트 등. 끄면 잔디·수면에 흉내 낸 등 빛과 펜던트·스탠드 발광도 같이 끈다
   deskLampOn: boolean; // 책상 스탠드 점광원 (발광 모양은 lampOn을 따른다)
+  deskShadows: boolean; // 책상 소품 그림자 (펜던트·스탠드가 드리운다, light/DeskShadows.tsx)
+  shadowSoft: number; // 그림자 가장자리 부드러움 (PCF 반지름)
+  pendantShadows: boolean; // 펜던트도 그림자를 드리울지. 켬이 기본 (11-26, 홈에서 +0.8ms, 스탠드만이면 +0.2ms)
+  pendantShadowIntensity: number; // 펜던트 그림자 진하기 (0 = 없음, 1 = 빛을 다 막음). 간접광이 없어 1이면 바닥 그림자가 거의 검다
   deskLampIntensity: number;
   lampType: "point" | "rect"; // point: 점광원, rect: RectAreaLight (기존 씬 방식, 아래를 향한 사각 면광원)
   rectIntensity: number; // RectAreaLight 세기 (점광원과 단위가 달라 따로 둔다. 기존 씬 3)
@@ -213,6 +218,7 @@ export const useLab = create<LabState>(() => ({
     vines: true,
     groundBase: true,
     desk: true,
+    room: true, // 11-26: 실내 소품 (room.glb). 책상 세트(desk.glb)와 따로 켜고 끄며 비용을 잰다
     outdoor: true,
     mac: true,
     clouds: false, // 밤 씬 기본: 구름 없음 (달·은하수를 가리지 않게)
@@ -266,8 +272,10 @@ export const useLab = create<LabState>(() => ({
     // 세로 화면: 위에 제목, 가운데 책상, 아래 설명·버튼. 화각이 넓어져(책상 폭 맞춤) 보이는 천장·펜던트를
     //   화면 밖으로 밀어내도록 장면을 올린다. 예전(11-23, 글이 아래에 있을 때) +0.27
     homeShiftYPortrait: 0.12,
-    moonAz: -143,
-    moonEl: 18.5,
+    // 11-26: 망원경 경통 축에 맞췄다 (예전 -143, 18.5). 경통은 월드 방위 4.8°, 고도 26° (Blender에서 단면 중심으로 잰 값)
+    //   달 실제 방위 = moonAz + skyRotation(120) = 4.8°. 망원경 방향을 바꾸면 같이 고친다 (params.TELESCOPE)
+    moonAz: -115.2,
+    moonEl: 26,
     skyRotation: 120, // 11-23 사용자 결정. 달 실제 방위 = -143 + 120 = -23°
     starDensity: 1,
     starBright: 0.3,
@@ -323,6 +331,10 @@ export const useLab = create<LabState>(() => ({
     lampColor: "#ffc285",
     lampPos: LAYOUT.lamps.pendant, // 펜던트 갓 안 (layout.json)
     deskLampOn: true,
+    deskShadows: true, // 11-26: 스탠드 조명 그림자 (홈 +0.2ms)
+    shadowSoft: 3,
+    pendantShadows: true, // 11-26: 켬 (실내 소품·바닥 그림자). 홈 +0.8ms였다 (끔일 때 대비)
+    pendantShadowIntensity: 0.5, // 11-26: 데크 바닥 그림자가 너무 진해서 반만 가린다 (튀는 빛을 흉내)
     deskLampIntensity: DESK_LAMP_REF, // 11-23: 0.35 -> 2.5
     hemiIntensity: 0.5, // 0.35 -> 0.5: 탄화목 틀이 하늘빛에 윤곽이 보이게
     envIntensity: 0.12,
@@ -332,7 +344,7 @@ export const useLab = create<LabState>(() => ({
     leafTint: "#e4ff7a",
     moonColor: "#9fb4ff",
     lampDistance: 7,
-    lampDecay: 2,
+    lampDecay: 1.8, // 11-26: 2 -> 1.8 (멀리까지 조금 더 밝게)
     deskLampDistance: 1.6,
     hemiSky: "#1d2a4d",
     hemiGround: "#05070a",

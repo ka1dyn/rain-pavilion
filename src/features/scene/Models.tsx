@@ -6,7 +6,7 @@ import { useLab } from "@/features/lab/store";
 import Landscape from "./Landscape";
 import ReflectLayer from "./components/ReflectLayer";
 import Lightning from "./effects/Lightning";
-import { DeskSet, Outdoor, Pavilion, Vines } from "./models/SceneModels";
+import { DeskSet, Outdoor, Pavilion, Room, Vines } from "./models/SceneModels";
 
 export default function Models() {
   const m = useLab((state) => state.models);
@@ -33,6 +33,7 @@ export default function Models() {
       {m.pavilion && <Pavilion />}
       {m.vines && <Vines />}
       {m.desk && <DeskSet />}
+      {m.room && <Room />}
       {m.outdoor && <Outdoor />}
 
       {m.mac && <Mac />}

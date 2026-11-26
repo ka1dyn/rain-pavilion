@@ -277,3 +277,47 @@ def place_cameras(col, mac_y=MAC_POS[1]):
         cam = camera(name, col, (pos[0], pos[1] + lift, pos[2]), (target[0], target[1] + lift, target[2]),
                      fov_v=fov_v, shift_x=shift * aspect, shift_y=shift_y)
         cam.parent = None
+
+
+def home_view_extent(objs, aspects=(2.0, 2.4), parallax=0.05, max_verts=1500):
+    """홈 카메라(CAM_home)에 걸리는지 본다. 앱 홈 자세는 세로 화각이 고정이라 창이 넓어질수록 옆이 더 보인다.
+    물체마다, 화면 세로 범위 안에 드는 꼭짓점 중 가로로 가장 안쪽인 값을 화면 반폭 단위로 돌려준다
+    {이름: {가로세로비: 값}}. 1보다 크면 화면 밖이고, 1 이하이면 그 비율의 창에서 보인다.
+    parallax: 포인터를 따라 카메라가 옆으로 움직이는 양 (CameraControl HOME_PARALLAX.x). 양쪽 끝을 다 본다."""
+    bpy.context.view_layer.update()
+    cam = bpy.data.objects["CAM_home"]
+    cm = cam.matrix_world
+    right = cm.to_3x3() @ Vector((1, 0, 0))
+    tv = math.tan(cam.data.angle_y / 2)
+    sy = cam.data.shift_y * 2 * tv  # 세로 맞춤 카메라의 shift는 화면 높이 단위
+    lo, hi = -tv + sy - 0.01, tv + sy + 0.01  # 위아래 시차(2.5cm)만큼 조금 넓게
+    out = {}
+    for o in objs:
+        me = o.data
+        n = len(me.vertices)
+        step = max(1, n // max_verts)
+        mw = o.matrix_world
+        res = {a: 9.0 for a in aspects}
+        for dx in (-parallax, parallax):
+            inv = (Matrix.Translation(right * dx) @ cm).inverted()
+            for i in range(0, n, step):
+                q = inv @ (mw @ me.vertices[i].co)
+                if q.z >= -1e-6:
+                    continue
+                x, y = q.x / -q.z, q.y / -q.z
+                if not lo <= y <= hi:
+                    continue
+                for a in aspects:
+                    res[a] = min(res[a], abs(x) / (tv * a))
+        out[o.name] = {a: round(v, 3) for a, v in res.items()}
+    return out
+
+
+def report_home_view(objs, label, aspects=(2.0, 2.4)):
+    """home_view_extent를 출력하고 홈 화면에 걸리는 물체를 경고한다"""
+    ext = home_view_extent(objs, aspects)
+    seen = {k: v for k, v in ext.items() if min(v.values()) <= 1.0}
+    print(label, "home view (반폭 단위, 1보다 크면 화면 밖):", ext)
+    for k, v in seen.items():
+        print("WARNING in home view:", k, v)
+    return ext

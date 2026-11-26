@@ -5,7 +5,11 @@ globals로 줄 수 있는 값:
   OUT: 저장 폴더 (기본 art/review, git 제외)
   SHOTS: 렌더할 이름 목록 (기본 전부). 이름은 아래 SHOT_DEFS 또는 CAM_home / CAM_explore
   MODE: "clay" | "color"
-  SIZE: (가로, 세로), SAMPLES: Cycles 샘플 수
+  SIZE: (가로, 세로), SAMPLES: Cycles 샘플 수. CAM_home은 세로 화각이 고정이라 가로를 늘리면 넓은 창에서 보이는 옆까지 나온다
+  LIGHTS: "neutral"(기본, 회색 하늘 + 해) | "night"(앱 기본 밤 조명으로 그림자 미리 보기)
+    night: 스탠드·펜던트를 앱 기본 세기로 켠다 (three 점광원 cd -> Blender W = 4π × 세기). 앱처럼 갓·전구는 빛을 가리지 않고
+    (three에서 드리우지 않는 물체, light/DeskShadows.tsx), 펜던트는 그림자를 만들지 않으며 (실험실 기본 "펜던트 그림자" 끔),
+    빛이 튀지 않게 확산 반사를 끈다 (three에는 간접광이 없다). 하늘과 달은 장면 값 그대로 둔다.
 """
 
 import math
@@ -21,6 +25,10 @@ OUT = globals().get("OUT", os.path.join(lib.ART, "review"))
 MODE = globals().get("MODE", "clay")
 SIZE = globals().get("SIZE", (1280, 736))
 SAMPLES = globals().get("SAMPLES", 48)
+LIGHTS = globals().get("LIGHTS", "neutral")
+APP_LAMPS = {"LAMP_desk": 2.5, "LAMP_pendant": 6.0}  # 실험실 기본 (DESK_LAMP_REF, LAMP_REF)
+NO_SHADOW = ("DESK_lamp_shade", "DESK_lamp_bulb", "DESK_pendant", "DESK_pendant_metal", "DESK_pendant_bulb",
+             "DESK_pendant_cord")
 
 # 이름: (카메라 위치, 바라보는 점, 세로 시야각°). 위치는 정자 로컬 three 좌표
 SHOT_DEFS = {
@@ -39,6 +47,11 @@ SHOT_DEFS = {
     "chair_top": ((0.95, 1.15, 0.15), (0.62, 0.43, -0.20), 30),
     "firewood": ((-2.9, 1.2, 0.6), (-2.1, 0.45, -0.8), 40),
     "bench": ((3.6, 1.1, 1.4), (2.72, 0.35, 0.25), 40),
+    # 11-26 실내 소품 (27_room.py)과 책상 화분
+    "room_left": ((0.55, 1.45, 2.65), (-1.15, 0.75, 0.55), 52),
+    "entrance": ((0.15, 1.35, 3.55), (0.65, 0.35, 1.30), 46),
+    "telescope": ((0.10, 1.45, 1.60), (1.32, 1.00, 0.55), 50),
+    "desk_plant": ((0.20, 1.22, -0.30), (-0.07, 1.02, -0.86), 38),
 }
 SHOTS = globals().get("SHOTS", ["CAM_home", "CAM_explore", *SHOT_DEFS])
 
@@ -114,17 +127,38 @@ saved = {
     "filepath": scene.render.filepath,
     "override": view_layer.material_override,
     "hidden": {},
+    "energy": {},
+    "shadow": {},
+    "vis_shadow": {},
+    "bounces": (scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces, scene.cycles.max_bounces),
 }
 night = [o for o in bpy.data.objects if o.type == "LIGHT" and o.name != "REV_sun"]
 os.makedirs(OUT, exist_ok=True)
 done = []
 try:
-    for o in night:
-        saved["hidden"][o.name] = o.hide_render
-        o.hide_render = True
-    sun = review_sun()
-    sun.hide_render = False
-    scene.world = review_world()
+    if LIGHTS == "night":
+        for name, cd in APP_LAMPS.items():
+            lamp = bpy.data.objects.get(name)
+            if lamp is None:
+                continue
+            saved["energy"][name] = lamp.data.energy
+            lamp.data.energy = 4 * math.pi * cd
+            if name == "LAMP_pendant":
+                saved["shadow"][name] = lamp.data.use_shadow
+                lamp.data.use_shadow = False
+        for name in NO_SHADOW:
+            o = bpy.data.objects.get(name)
+            if o is not None:
+                saved["vis_shadow"][name] = o.visible_shadow
+                o.visible_shadow = False
+        scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces, scene.cycles.max_bounces = 0, 1, 2
+    else:
+        for o in night:
+            saved["hidden"][o.name] = o.hide_render
+            o.hide_render = True
+        sun = review_sun()
+        sun.hide_render = False
+        scene.world = review_world()
     if MODE == "clay":
         view_layer.material_override = clay_material()
     scene.render.resolution_x, scene.render.resolution_y = SIZE
@@ -141,7 +175,8 @@ try:
             lib.camera("REV_cam", lib.collection("CAMS"), local_to_world(pos), local_to_world(target), fov_v=fov)
         scene.camera = cam
         ext = "jpg" if scene.render.image_settings.file_format == "JPEG" else "png"
-        path = os.path.join(OUT, f"{name}_{MODE}.{ext}")
+        tag = f"{MODE}_night" if LIGHTS == "night" else MODE
+        path = os.path.join(OUT, f"{name}_{tag}.{ext}")
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
         done.append((name, round(time.time() - t, 1)))
@@ -156,6 +191,13 @@ finally:
     view_layer.material_override = saved["override"]
     for name, hid in saved["hidden"].items():
         bpy.data.objects[name].hide_render = hid
+    for name, e in saved["energy"].items():
+        bpy.data.objects[name].data.energy = e
+    for name, v in saved["shadow"].items():
+        bpy.data.objects[name].data.use_shadow = v
+    for name, v in saved["vis_shadow"].items():
+        bpy.data.objects[name].visible_shadow = v
+    scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces, scene.cycles.max_bounces = saved["bounces"]
     sun_obj = bpy.data.objects.get("REV_sun")
     if sun_obj is not None:
         sun_obj.hide_render = True

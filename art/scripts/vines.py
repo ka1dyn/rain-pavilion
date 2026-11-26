@@ -459,11 +459,13 @@ def build_stems(vines, part, mat="M_vine"):
                       smooth=True)
 
 
-def build_leaves(vine, name, col, parent, mat):
-    """잎을 한 메시로. 점 속성 leaf_data = (나이, 무작위, 잎 번호/전체, 1): 재질 단계에서 색 변화에 쓴다"""
+def build_leaves(vine, name, col, parent, mat, templates=None, strips=True):
+    """잎을 한 메시로. 점 속성 leaf_data = (나이, 무작위, 잎 번호/전체, 1): 재질 단계에서 색 변화에 쓴다.
+    vine: leaf_list와 petioles 목록만 읽는다 (화분 식물은 plants.Leaves를 넘긴다).
+    templates: 잎 모양 목록 (기본은 덩굴 잎 3가지, leaf_list의 형상 번호가 가리킨다). strips: 잎자루 띠를 넣을지"""
     import lib
 
-    temps = [leaf_template(k) for k in range(3)]
+    temps = templates or [leaf_template(k) for k in range(3)]
     all_v, all_f, all_uv, all_data = [], [], [], []
     off = 0
     rng = random.Random(zlib.crc32(name.encode()))
@@ -486,6 +488,8 @@ def build_leaves(vine, name, col, parent, mat):
         data = [age, rng.random(), li / max(1, nleaf - 1), 1.0]
         all_data.append(np.tile(data, (len(tv), 1)))
         off += len(tv)
+        if not strips:
+            continue
         # 잎자루: 줄기에서 잎 밑까지 납작한 띠 (삼각형 2개, 양면 잎 재질)
         p0, p1, r = vine.petioles[li]
         a0, a1 = np.array(p0), np.array(p1)

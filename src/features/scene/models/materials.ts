@@ -74,6 +74,22 @@ const SPECS: Record<string, Spec> = {
   M_hp_shell: { kind: "lambert", color: "#cfc6b8" },
   M_hp_pad: { kind: "phong", color: "#b8ad9c", shininess: 14, specular: "#181818" },
   M_hp_cloth: { kind: "lambert", color: "#3d3a37" },
+  // 화분 (11-26, art/scripts/plants.py). 잎은 덩굴과 같은 M_leaf (꼭짓점 색에 잎마다 다른 초록)
+  M_terracotta: { kind: "lambert", nor: "brushed_concrete", color: "#b5704f", tile: 0.25, normalScale: 0.6 },
+  M_soil: { kind: "lambert", nor: "hessian_230", color: "#2b2119", tile: 0.08, normalScale: 0.8 },
+  M_stem: { kind: "lambert", color: "#5c6b3c" },
+  // 실내 소품 (11-26, art/scripts/27_room.py). 색은 처음 값이고 조명 단계에서 다듬는다
+  M_crate: { kind: "lambert", tex: "white_oak_veneer", color: "#fff0d6", tile: 0.6, rot: true },
+  M_lp_a: { kind: "lambert", color: "#8c3b2e" },
+  M_lp_b: { kind: "lambert", color: "#c99a3c" },
+  M_lp_c: { kind: "lambert", color: "#2f4a57" },
+  M_vinyl: { kind: "phong", color: "#0d0d0f", shininess: 80, specular: "#3a3a3a" },
+  M_book_c: { kind: "lambert", nor: "book_pattern", color: "#8a7650", tile: 0.25 },
+  M_book_d: { kind: "lambert", nor: "book_pattern", color: "#3e4a5e", tile: 0.25 },
+  M_coir: { kind: "lambert", nor: "hessian_230", color: "#9a7a4e", tile: 0.12, normalScale: 1.2 },
+  // 망원경 (Sketchfab "Telescope" by Francesco Coldesina, CC BY 4.0). 모델의 기본색 텍스처 한 장(1K)을 UV 그대로 쓴다.
+  //   금속·거칠기 맵은 쓰지 않고 Phong 정반사로 경통·쇠붙이의 윤기만 낸다 (scripts/build-telescope-texture.mjs)
+  M_telescope: { kind: "phong", print: "telescope", color: "#ffffff", shininess: 40, specular: "#2a2a2a" },
   // 실외 (비를 맞는 것은 Phong으로 젖은 윤기)
   M_bench: { kind: "phong", tex: "teak_veneer", color: "#cac2b6", tile: 1.0, shininess: 24, specular: "#1c1c1c" },
   M_bark: { kind: "lambert", tex: "pine_bark", color: "#ffffff", tile: 0.6, rot: true },
@@ -81,6 +97,9 @@ const SPECS: Record<string, Spec> = {
   M_splitwood: { kind: "lambert", tex: "white_oak_veneer", color: "#fff0dc", tile: 0.6, rot: true },
   // 덩굴: 잎은 꼭짓점 색(잎마다 다른 초록 × AO)에 곱한다. 젖은 잎이라 정반사를 조금 준다
   M_leaf: { kind: "phong", color: "#d0d0d0", shininess: 36, specular: "#3a3a3a", double: true, leaf: true },
+  // 책상 화분 잎 (11-26): 스탠드 전구에서 0.15~0.2m라 M_leaf 색이면 하얗게 뜬다 (받는 빛이 종이의 약 5배).
+  //   기본색만 낮춘 같은 잎 셰이더. 따뜻한 스탠드 빛 아래라 연두빛이 돈다 (조명 단계에서 다듬는다)
+  M_leaf_desk: { kind: "phong", color: "#6a6a6a", shininess: 36, specular: "#1e1e1e", double: true, leaf: true },
   M_vine: { kind: "lambert", tex: "pine_bark", color: "#b4a494", tile: 0.3, rot: true },
 };
 

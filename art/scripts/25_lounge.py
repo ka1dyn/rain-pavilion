@@ -3,15 +3,15 @@
 - 의자: 참나무 틀(가는 다리, 넓고 둥근 팔걸이, 뒤로 누운 등받이 틀), 가죽 방석 2개(파이핑, 부푼 면, 앉은 자국, 단추).
   왼쪽(+x) 팔걸이에 울 담요를 걸친다. 걸친 단면에 주름을 넣어 바로 만들고, 방석 위 부분은 방석 면에 붙인다.
 - 협탁: 참나무 원탁, 다리 셋과 둥근 가로대. 위에 찻주전자(대나무 손잡이), 찻잔, 펼쳐서 엎어 둔 책.
-좌표: LOUNGE_root(의자 아래 바닥 가운데, 앉는 사람이 +z를 본다) 기준 three 좌표. DESK 컬렉션에 넣는다.
-20_desk.py 다음에 실행한다 (DESK 컬렉션을 비우지 않는다).
+좌표: LOUNGE_root(의자 아래 바닥 가운데, 앉는 사람이 +z를 본다) 기준 three 좌표.
+11-26: DESK에서 ROOM 컬렉션(room.glb)으로 옮겼다. desk.glb는 홈 화면의 책상 세트만, room.glb는 탐험 화면의 실내 소품이다.
+LOUNGE_·TABLE_ 객체만 이름으로 지우고 다시 만든다 (어느 컬렉션에 있든). 27_room.py의 소품과 같은 컬렉션을 쓴다.
 """
 
 import math
 
 import bmesh
 import bpy
-from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -20,8 +20,8 @@ import lib
 import params as P
 from lib import V3
 
-col = lib.collection("DESK")
-for o in [o for o in col.objects if o.name.startswith(("LOUNGE_", "TABLE_"))]:
+col = lib.collection("ROOM")
+for o in [o for o in bpy.data.objects if o.name.startswith(("LOUNGE_", "TABLE_"))]:
     bpy.data.objects.remove(o, do_unlink=True)
 lib.purge_orphan_meshes()
 pav = bpy.data.objects["PAV_root"]
@@ -328,17 +328,7 @@ book.tube([bc - rot @ Vector((0, -1, 0)) * (bd_ / 2) + UP * 0.001, bc + rot @ Ve
 book_obj = book.finish()
 lib.add_bevel(book_obj, width=0.0006, segments=1)
 
-# ---------------------------------------------------------------- 검사: 홈 화면에서 어디까지 걸리나
-scene = bpy.context.scene
-bpy.context.view_layer.update()
-cam = bpy.data.objects["CAM_home"]
-xs = []
-for o in (frame_obj, cush_obj, blanket, table_obj, tea_obj):
-    vs = o.data.vertices
-    for i in range(0, len(vs), max(1, len(vs) // 400)):
-        c = world_to_camera_view(scene, cam, o.matrix_world @ vs[i].co)
-        if c.z > 0 and 0 <= c.y <= 1 and c.x >= -0.05:
-            xs.append(c.x)
+# ---------------------------------------------------------------- 검사: 홈 화면에 걸리나 (가로세로비 2.0·2.4, 포인터 시차 ±5cm)
+lib.report_home_view([frame_obj, cush_obj, blanket, table_obj, tea_obj, book_obj], "lounge")
 print("lounge ok", {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons)
-                    for o in (frame_obj, cush_obj, blanket, table_obj, tea_obj, book_obj)},
-      "home frame max x:", round(max(xs), 3) if xs else None)
+                    for o in (frame_obj, cush_obj, blanket, table_obj, tea_obj, book_obj)})

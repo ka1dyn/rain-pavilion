@@ -10,7 +10,7 @@ import { LAYOUT } from "../models/layout";
 RectAreaLightUniformsLib.init();
 
 // 밤 조명: 달빛(차가운 방향광) + 퍼걸러 아래 따뜻한 등 + 약한 하늘빛. 값은 실험실 "밤 조명" 슬라이더에서 온다.
-// 그림자는 쓰지 않는다. 잔디와 수면은 조명 없는 셰이더라 이 조명을 직접 받지 않고,
+// 그림자는 책상 소품에만 쓴다 (펜던트·스탠드, DeskShadows.tsx). 잔디와 수면은 조명 없는 셰이더라 이 조명을 직접 받지 않고,
 // 등 위치·색·세기만 uniform으로 넘겨 따뜻한 빛을 흉내 낸다 (Grass.tsx, Water.tsx).
 export default function DirectLights() {
   const moonIntensity = useLab((s) => s.scene.moonIntensity);
@@ -25,6 +25,10 @@ export default function DirectLights() {
   const rectSize = useLab((s) => s.scene.rectSize);
   const hemiOn = useLab((s) => s.scene.hemiOn);
   const deskLampOn = useLab((s) => s.scene.deskLampOn);
+  const shadows = useLab((s) => s.scene.deskShadows);
+  const shadowSoft = useLab((s) => s.scene.shadowSoft);
+  const pendantShadows = useLab((s) => s.scene.pendantShadows);
+  const pendantShadowIntensity = useLab((s) => s.scene.pendantShadowIntensity);
   const deskLampIntensity = useLab((s) => s.scene.deskLampIntensity);
   const moonColor = useLab((s) => s.scene.moonColor);
   const lampDistance = useLab((s) => s.scene.lampDistance);
@@ -69,6 +73,16 @@ export default function DirectLights() {
         intensity={lampIntensity}
         distance={lampDistance}
         decay={lampDecay}
+        // 책상 소품 그림자 (DeskShadows.tsx). 그림자 카메라의 먼 끝은 three가 distance로 맞춘다.
+        // 11-26: 기본 켬. 7m까지 닿아 책상·패드·맥북·바닥 넓은 면이 그림자 맵을 읽어 홈에서 +0.8ms (11-26 측정)
+        castShadow={shadows && pendantShadows}
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.02}
+        // 그림자 진하기: 간접광이 없어 1이면 데크 바닥 그림자가 거의 검다. uniform이라 바꿔도 그림자 맵을 다시 그리지 않는다
+        shadow-intensity={pendantShadowIntensity}
+        shadow-radius={shadowSoft}
+        shadow-camera-near={0.05}
       />
       {/* 기존 씬 방식: 퍼걸러 천장에서 아래를 향하는 사각 면광원 */}
       {lampOn && lampType === "rect" && (
@@ -89,6 +103,12 @@ export default function DirectLights() {
         intensity={deskLampIntensity}
         distance={deskLampDistance}
         decay={lampDecay}
+        castShadow={shadows}
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.01}
+        shadow-radius={shadowSoft}
+        shadow-camera-near={0.02}
       />
       <hemisphereLight
         visible={hemiOn}
