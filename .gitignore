@@ -29,6 +29,6 @@ art/bake/
 art/export/
 *.blend1
 __pycache__/
-art/rain-pavilion.blend
+art/rain-pavilion*.blend
 art/review/
 art/import/
