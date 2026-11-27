@@ -40,6 +40,7 @@ export default function Landscape() {
           grassInReflection={n.grassInReflection}
           rippleRadius={n.rippleRadius}
           rippleBake={n.rippleBake}
+          inGround={n.puddleInGround}
         />
       )}
       <Rain />

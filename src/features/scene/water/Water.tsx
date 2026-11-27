@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GRASS_LAYER, REFLECT_LAYER } from "../constants";
 import { getWindTexture } from "../noise";
 import { PlanarReflection } from "./PlanarReflection";
+import { puddleUniforms, RIPPLE_TILE } from "./puddle";
 import { TERRAIN, terrainLayout, useTerrainTextures } from "../terrain";
 import { LIGHTNING, lightningUniforms } from "../lightningUniforms";
 
@@ -165,7 +166,6 @@ const fragmentShader = /* glsl */ `
 
 // 파문 굽기: 파문을 RIPPLE_TILE×RIPPLE_TILE칸짜리 이음매 없는 타일 텍스처에 그리고, 수면은 그 텍스처를 반복해서 읽는다.
 // 픽셀마다 (2R+1)²번 돌던 계산이 타일(512²) 한 장에서만 돈다. 칸 하나가 약 17cm라 16칸 = 약 2.7m마다 반복된다.
-const RIPPLE_TILE = 16;
 const RIPPLE_TEXELS_PER_CELL = 32; // 파문 물결 한 주기(약 0.2칸)가 6텍셀쯤 되도록
 
 const bakeVertexShader = /* glsl */ `
@@ -192,6 +192,8 @@ interface WaterProps {
   grassInReflection: boolean;
   rippleRadius: number;
   rippleBake: boolean;
+  // 땅 셰이더가 물을 그린다 (water/puddle.ts). 이 컴포넌트는 반사 패스와 파문 타일만 만들고 수면 평면은 숨긴다
+  inGround: boolean;
 }
 
 export default function Water({
@@ -201,6 +203,7 @@ export default function Water({
   grassInReflection,
   rippleRadius,
   rippleBake,
+  inGround,
 }: WaterProps) {
   const mesh = useRef<THREE.Mesh>(null!);
   const size = useThree((s) => s.size);
@@ -240,7 +243,8 @@ export default function Water({
 
   // 파문 타일: 부호 있는 기울기라 HalfFloat. 반복해서 읽고, 멀리서는 밉맵이 파문을 평균 내어 0으로 흐린다
   const bake = useMemo(() => {
-    if (!rippleBake || rippleRadius <= 0) return null;
+    // 땅 셰이더는 구운 파문만 읽으므로 새 방식에서는 항상 굽는다
+    if ((!rippleBake && !inGround) || rippleRadius <= 0) return null;
     const res = RIPPLE_TILE * RIPPLE_TEXELS_PER_CELL;
     const target = new THREE.WebGLRenderTarget(res, res, {
       type: THREE.HalfFloatType,
@@ -264,7 +268,7 @@ export default function Water({
     const scene = new THREE.Scene();
     scene.add(quad);
     return { target, material, quad, scene, camera: new THREE.Camera() };
-  }, [rippleBake, rippleRadius]);
+  }, [rippleBake, rippleRadius, inGround]);
   useEffect(
     () => () => {
       if (!bake) return;
@@ -326,6 +330,14 @@ export default function Water({
     pacing.current.wait = 0;
   }, [target, material]);
 
+  // 땅 셰이더의 반사 좌표 행렬은 반사 카메라 행렬 객체를 그대로 공유한다. 이 컴포넌트가 사라지면(물웅덩이 끔) 땅의 물도 끈다
+  useEffect(() => {
+    puddleUniforms.uPdTextureMatrix.value = planar.textureMatrix;
+    return () => {
+      puddleUniforms.uPdOn.value = 0;
+    };
+  }, [planar]);
+
   useFrame(({ gl, scene, camera, clock }) => {
     const n = useLab.getState().scene;
     // 재질은 메시에서 꺼내 쓴다 (useMemo 값을 직접 고치면 React 컴파일러 규칙에 걸린다)
@@ -338,6 +350,25 @@ export default function Water({
     // 실험실 "수면에 비친 등빛" 배율을 곱해 넘긴다 (기본 0.02)
     u.uLampIntensity.value = n.lampOn ? n.lampIntensity * n.waterLampGlow : 0;
     mesh.current.position.y = n.waterLevel;
+    mesh.current.visible = !inGround;
+
+    // 땅 셰이더 물웅덩이 (water/puddle.ts). 반사 텍스처는 반사를 다시 그린 프레임에 아래에서 바뀐다
+    const pd = puddleUniforms;
+    pd.uPdOn.value = inGround ? 1 : 0;
+    pd.uPdLevel.value = n.waterLevel;
+    pd.uPdTime.value = clock.elapsedTime;
+    pd.uPdDampBand.value = n.puddleDampBand;
+    pd.uPdDampDark.value = n.puddleDampDark;
+    pd.uPdEdge.value = Math.max(0.0005, n.puddleEdge);
+    pd.uPdRippleFar.value = n.rippleFar;
+    pd.uPdLampPos.value.copy(u.uLampPos.value);
+    pd.uPdLampColor.value.copy(u.uLampColor.value);
+    pd.uPdLampIntensity.value = u.uLampIntensity.value;
+    pd.uPdBlur.value = reflection && blur ? 1 : 0;
+    pd.uPdRipple.value = bakeRef.current?.target.texture ?? null;
+    pd.uPdRippleOn.value = bakeRef.current ? 1 : 0;
+    pd.uPdReflection.value = u.uReflection.value;
+    pd.uPdReflectOn.value = u.uReflection.value ? 1 : 0;
 
     // 파문 타일은 매 프레임 다시 그린다 (512² 한 장이라 화면 전체 수면에서 계산하는 것보다 훨씬 작다)
     const b = bakeRef.current;
@@ -389,8 +420,10 @@ export default function Water({
     gl.clear();
     gl.render(scene, planar.camera);
     gl.setRenderTarget(prev);
-    mesh.current.visible = true;
+    mesh.current.visible = !inGround;
     u.uReflection.value = target.texture;
+    pd.uPdReflection.value = target.texture;
+    pd.uPdReflectOn.value = 1;
   });
 
   return (
