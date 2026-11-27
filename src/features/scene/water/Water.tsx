@@ -30,6 +30,48 @@ const vertexShader = /* glsl */ `
   }
 `;
 
+// 빗방울 파문 계산. 수면 셰이더(직접 계산)와 파문 굽기 셰이더(타일 텍스처)가 같이 쓴다.
+const rippleChunk = /* glsl */ `
+  // 빗방울 파문 (기존 MirrorMaterial의 getRipples). 칸마다 하나씩 퍼지는 원을 주변 (2R+1)² 칸에서 모은다.
+  vec2 hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
+    p3 += dot(p3, p3.yzx + 19.19);
+    return fract((p3.xx + p3.yz) * p3.zy);
+  }
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 19.19);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+  vec2 ripples(vec2 uv) {
+    vec2 p0 = floor(uv);
+    float time = uTime * 1.6;
+    vec2 circles = vec2(0.0);
+    for (int j = -RIPPLE_R; j <= RIPPLE_R; ++j) {
+      for (int i = -RIPPLE_R; i <= RIPPLE_R; ++i) {
+        vec2 pi = p0 + vec2(i, j);
+        // 구울 때는 칸 번호를 타일 크기로 감아서, 타일 경계 너머 이웃 칸도 반대편 칸과 같은 빗방울이 되게 한다 (이음매 없음)
+        #ifdef RIPPLE_TILE
+          vec2 hi = mod(pi, float(RIPPLE_TILE));
+        #else
+          vec2 hi = pi;
+        #endif
+        vec2 p = pi + hash22(hi);
+        float t = fract(0.3 * time + hash12(hi));
+        vec2 v = p - uv;
+        float d = length(v) - (float(RIPPLE_R) + 1.0) * t;
+        float h = 1e-3;
+        float d1 = d - h;
+        float d2 = d + h;
+        float p1 = sin(31.0 * d1) * smoothstep(-0.6, -0.3, d1) * smoothstep(0.0, -0.3, d1);
+        float p2 = sin(31.0 * d2) * smoothstep(-0.6, -0.3, d2) * smoothstep(0.0, -0.3, d2);
+        circles += 0.5 * normalize(v) * ((p2 - p1) / (2.0 * h) * (1.0 - t) * (1.0 - t));
+      }
+    }
+    return circles / float((RIPPLE_R * 2 + 1) * (RIPPLE_R * 2 + 1));
+  }
+`;
+
 const fragmentShader = /* glsl */ `
   #include <fog_pars_fragment>
   uniform sampler2D uAlpha;
@@ -53,40 +95,11 @@ const fragmentShader = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorld;
   varying vec4 vReflection;
+  uniform sampler2D uRipple;   // 구운 파문 타일 (RIPPLE_BAKE일 때)
+  uniform float uRippleFar;    // 이 거리(m)부터 파문이 사라진다. 그 너머 픽셀은 파문을 계산하지 않는다
 
-  #if RIPPLE_R > 0
-  // 빗방울 파문 (기존 MirrorMaterial의 getRipples). 칸마다 하나씩 퍼지는 원을 주변 (2R+1)² 칸에서 모은다.
-  vec2 hash22(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
-    p3 += dot(p3, p3.yzx + 19.19);
-    return fract((p3.xx + p3.yz) * p3.zy);
-  }
-  float hash12(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * .1031);
-    p3 += dot(p3, p3.yzx + 19.19);
-    return fract((p3.x + p3.y) * p3.z);
-  }
-  vec2 ripples(vec2 uv) {
-    vec2 p0 = floor(uv);
-    float time = uTime * 1.6;
-    vec2 circles = vec2(0.0);
-    for (int j = -RIPPLE_R; j <= RIPPLE_R; ++j) {
-      for (int i = -RIPPLE_R; i <= RIPPLE_R; ++i) {
-        vec2 pi = p0 + vec2(i, j);
-        vec2 p = pi + hash22(pi);
-        float t = fract(0.3 * time + hash12(pi));
-        vec2 v = p - uv;
-        float d = length(v) - (float(RIPPLE_R) + 1.0) * t;
-        float h = 1e-3;
-        float d1 = d - h;
-        float d2 = d + h;
-        float p1 = sin(31.0 * d1) * smoothstep(-0.6, -0.3, d1) * smoothstep(0.0, -0.3, d1);
-        float p2 = sin(31.0 * d2) * smoothstep(-0.6, -0.3, d2) * smoothstep(0.0, -0.3, d2);
-        circles += 0.5 * normalize(v) * ((p2 - p1) / (2.0 * h) * (1.0 - t) * (1.0 - t));
-      }
-    }
-    return circles / float((RIPPLE_R * 2 + 1) * (RIPPLE_R * 2 + 1));
-  }
+  #if RIPPLE_R > 0 && !defined(RIPPLE_BAKE)
+  ${rippleChunk}
   #endif
 
   void main() {
@@ -104,7 +117,18 @@ const fragmentShader = /* glsl */ `
     vec2 n = texture2D(uNoise, vWorld.xz * 0.25 + uTime * vec2(0.02, 0.013)).rg - 0.5;
     vec2 offset = n * 0.012;
     #if RIPPLE_R > 0
-      offset += ripples(vWorld.xz * 6.0) * 0.06;
+      // 먼 파문은 한 픽셀보다 작아 보이지 않으므로 거리의 60%부터 흐리게 하고, 거리 밖에서는 계산을 건너뛴다
+      float camDist = length(cameraPosition - vWorld);
+      float rippleFade = 1.0 - smoothstep(uRippleFar * 0.6, uRippleFar, camDist);
+      #ifdef RIPPLE_BAKE
+        // 파문 타일 한 장이 RIPPLE_TILE칸을 덮는다. 분기 안에서는 미분값이 정의되지 않으므로 밖에서 구해 textureGrad로 넘긴다
+        vec2 rippleUv = vWorld.xz * (6.0 / float(RIPPLE_TILE));
+        vec2 rdx = dFdx(rippleUv);
+        vec2 rdy = dFdy(rippleUv);
+        if (rippleFade > 0.0) offset += textureGrad(uRipple, rippleUv, rdx, rdy).rg * (0.06 * rippleFade);
+      #else
+        if (rippleFade > 0.0) offset += ripples(vWorld.xz * 6.0) * (0.06 * rippleFade);
+      #endif
     #endif
 
     vec3 viewDir = normalize(cameraPosition - vWorld);
@@ -139,12 +163,35 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
+// 파문 굽기: 파문을 RIPPLE_TILE×RIPPLE_TILE칸짜리 이음매 없는 타일 텍스처에 그리고, 수면은 그 텍스처를 반복해서 읽는다.
+// 픽셀마다 (2R+1)²번 돌던 계산이 타일(512²) 한 장에서만 돈다. 칸 하나가 약 17cm라 16칸 = 약 2.7m마다 반복된다.
+const RIPPLE_TILE = 16;
+const RIPPLE_TEXELS_PER_CELL = 32; // 파문 물결 한 주기(약 0.2칸)가 6텍셀쯤 되도록
+
+const bakeVertexShader = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+const bakeFragmentShader = /* glsl */ `
+  uniform float uTime;
+  varying vec2 vUv;
+  ${rippleChunk}
+  void main() {
+    gl_FragColor = vec4(ripples(vUv * float(RIPPLE_TILE)), 0.0, 1.0);
+  }
+`;
+
 interface WaterProps {
   reflection: boolean;
   reflectionRes: number;
   blur: boolean;
   grassInReflection: boolean;
   rippleRadius: number;
+  rippleBake: boolean;
 }
 
 export default function Water({
@@ -153,6 +200,7 @@ export default function Water({
   blur,
   grassInReflection,
   rippleRadius,
+  rippleBake,
 }: WaterProps) {
   const mesh = useRef<THREE.Mesh>(null!);
   const size = useThree((s) => s.size);
@@ -190,8 +238,54 @@ export default function Water({
     );
   }, [target, size, reflectionRes]);
 
+  // 파문 타일: 부호 있는 기울기라 HalfFloat. 반복해서 읽고, 멀리서는 밉맵이 파문을 평균 내어 0으로 흐린다
+  const bake = useMemo(() => {
+    if (!rippleBake || rippleRadius <= 0) return null;
+    const res = RIPPLE_TILE * RIPPLE_TEXELS_PER_CELL;
+    const target = new THREE.WebGLRenderTarget(res, res, {
+      type: THREE.HalfFloatType,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      depthBuffer: false,
+    });
+    const material = new THREE.ShaderMaterial({
+      vertexShader: bakeVertexShader,
+      fragmentShader: bakeFragmentShader,
+      defines: { RIPPLE_R: rippleRadius, RIPPLE_TILE },
+      uniforms: { uTime: { value: 0 } },
+      depthTest: false,
+      depthWrite: false,
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    quad.frustumCulled = false;
+    const scene = new THREE.Scene();
+    scene.add(quad);
+    return { target, material, quad, scene, camera: new THREE.Camera() };
+  }, [rippleBake, rippleRadius]);
+  useEffect(
+    () => () => {
+      if (!bake) return;
+      bake.target.dispose();
+      bake.material.dispose();
+      bake.quad.geometry.dispose();
+    },
+    [bake],
+  );
+  // useFrame에서 쓰는 굽기 객체 (useMemo 값을 프레임 안에서 직접 고치지 않도록 ref로 넘긴다)
+  const bakeRef = useRef<typeof bake>(null);
+  useEffect(() => {
+    bakeRef.current = bake;
+  }, [bake]);
+
   const material = useMemo(() => {
     const defines: Record<string, string | number> = { RIPPLE_R: rippleRadius };
+    if (bake) {
+      defines.RIPPLE_BAKE = "";
+      defines.RIPPLE_TILE = RIPPLE_TILE;
+    }
     if (reflection) defines.REFLECTION = "";
     if (reflection && blur) defines.BLUR = "";
     return new THREE.ShaderMaterial({
@@ -207,6 +301,8 @@ export default function Water({
         uDisp: { value: disp },
         uNoise: { value: getWindTexture() },
         uReflection: { value: null },
+        uRipple: { value: bake?.target.texture ?? null },
+        uRippleFar: { value: 10 },
         uTextureMatrix: { value: planar.textureMatrix },
         uLevel: { value: 0 },
         uDispScale: { value: TERRAIN.dispScale },
@@ -223,7 +319,7 @@ export default function Water({
         ...lightningUniforms(),
       },
     });
-  }, [reflection, blur, rippleRadius, planar, disp, alpha, layout]);
+  }, [reflection, blur, rippleRadius, bake, planar, disp, alpha, layout]);
   useEffect(() => () => material.dispose(), [material]);
   // 타깃이나 재질이 바뀌면 바로 다시 그린다
   useEffect(() => {
@@ -236,11 +332,22 @@ export default function Water({
     const u = (mesh.current.material as THREE.ShaderMaterial).uniforms;
     u.uTime.value = clock.elapsedTime;
     u.uLevel.value = n.waterLevel;
+    u.uRippleFar.value = n.rippleFar;
     u.uLampPos.value.fromArray(n.lampPos);
     u.uLampColor.value.set(n.lampColor);
     // 실험실 "수면에 비친 등빛" 배율을 곱해 넘긴다 (기본 0.02)
     u.uLampIntensity.value = n.lampOn ? n.lampIntensity * n.waterLampGlow : 0;
     mesh.current.position.y = n.waterLevel;
+
+    // 파문 타일은 매 프레임 다시 그린다 (512² 한 장이라 화면 전체 수면에서 계산하는 것보다 훨씬 작다)
+    const b = bakeRef.current;
+    if (b) {
+      b.material.uniforms.uTime.value = clock.elapsedTime;
+      const prev = gl.getRenderTarget();
+      gl.setRenderTarget(b.target);
+      gl.render(b.scene, b.camera);
+      gl.setRenderTarget(prev);
+    }
 
     if (!target) return;
 

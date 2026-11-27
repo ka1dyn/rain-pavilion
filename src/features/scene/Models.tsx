@@ -18,15 +18,14 @@ export default function Models() {
     <>
       <Landscape />
       {m.groundBase && (
-        // 물웅덩이에 비치도록 반사 레이어에도 올린다 (위치·회전은 terrain.ts와 같아야 한다)
-        <ReflectLayer>
-          <GroundBase
-            size={groundSize}
-            opaque={terrainOpaque}
-            position={[0, -0.03, 0]}
-            rotation={[0, degToRad(50), 0]}
-          />
-        </ReflectLayer>
+        // 물웅덩이 반사 레이어는 GroundBase가 직접 고른다 (확산광 굽기를 켜면 반사에는 더 싼 메시를 쓴다).
+        // 위치·회전은 terrain.ts와 같아야 한다
+        <GroundBase
+          size={groundSize}
+          opaque={terrainOpaque}
+          position={[0, -0.03, 0]}
+          rotation={[0, degToRad(50), 0]}
+        />
       )}
 
       {/* Blender에서 만든 정자·덩굴·실내 가구·실외 소품 (art/scripts, models/SceneModels.tsx) */}
