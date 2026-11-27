@@ -32,7 +32,7 @@ export default function ExploreOverlay({ homeClick }: ExploreOverlayProps) {
           STATUS_TEXT,
         )}
       >
-        <StatusItems />
+        <StatusItems fireflies />
       </div>
     </div>
   );

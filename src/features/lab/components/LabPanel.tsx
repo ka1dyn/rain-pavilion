@@ -240,8 +240,8 @@ export default function LabPanel() {
     }),
     반딧불이: folder({
       "반딧불이 수": {
-        value: 30,
-        options: { 없음: 0, "30": 30, "60": 60, "120": 120, "250": 250 },
+        value: 20,
+        options: { 없음: 0, "20": 20, "30": 30, "60": 60, "120": 120, "250": 250 },
       },
       "반딧불이 크기 (m)": { value: 0.07, min: 0.03, max: 0.4, step: 0.01 },
       "반딧불이 밝기": { value: 1.5, min: 0, max: 3, step: 0.05 },
@@ -249,6 +249,22 @@ export default function LabPanel() {
       "거리 감쇠": { value: 0.4, min: 0, max: 1, step: 0.05 },
       "최소 크기 (CSS px)": { value: 5, min: 0, max: 10, step: 0.5 },
       "최대 높이 (m)": { value: 1.3, min: 0.4, max: 2.5, step: 0.05 },
+      "마우스 반딧불이": folder({
+        "마우스 반딧불이 켜기": true,
+        // 빛: 커서에 바로 붙어 잔디를 밝힌다
+        "주변 밝히기 세기": { value: 0.02, min: 0, max: 1.5, step: 0.01 },
+        "밝히는 반경 (m)": { value: 1.85, min: 0.3, max: 4, step: 0.05 },
+        // 반딧불이: 빠른 쪽부터 느린 쪽까지 섞여 뒤늦게 따라온다
+        "따라오는 반딧불이 수": { value: 12, min: 0, max: 48, step: 1 },
+        "반딧불이 기준 크기 (m)": { value: 0.05, min: 0.01, max: 0.15, step: 0.002 },
+        "크기 불규칙성": { value: 1, min: 0, max: 1, step: 0.05 },
+        "빠른 쪽 지연 (초)": { value: 0.06, min: 0, max: 1, step: 0.01 },
+        "느린 쪽 지연 (초)": { value: 2.5, min: 0.2, max: 5, step: 0.05 },
+        "따라가는 길 최대 속도 (m/s)": { value: 4, min: 0.5, max: 10, step: 0.1 },
+        "제자리 쫓는 세기": { value: 1, min: 0.2, max: 3, step: 0.05 },
+        "마우스 반딧불이 밝기": { value: 1.6, min: 0, max: 4, step: 0.05 },
+        "멈춘 뒤 사라지는 시간 (초)": { value: 2.5, min: 0.3, max: 10, step: 0.1 },
+      }),
     }),
     빗방울: folder({
       "빗방울 개수": {
@@ -462,6 +478,18 @@ export default function LabPanel() {
         fireflyFalloff: v["거리 감쇠"],
         fireflyMinPx: v["최소 크기 (CSS px)"],
         fireflyMaxHeight: v["최대 높이 (m)"],
+        cursorFireflies: v["마우스 반딧불이 켜기"],
+        cursorFireflyCount: v["따라오는 반딧불이 수"],
+        cursorFireflySize: v["반딧불이 기준 크기 (m)"],
+        cursorFireflySizeJitter: v["크기 불규칙성"],
+        cursorFireflyLagMin: v["빠른 쪽 지연 (초)"],
+        cursorFireflyLagMax: v["느린 쪽 지연 (초)"],
+        cursorFireflyFollow: v["따라가는 길 최대 속도 (m/s)"],
+        cursorFireflySwarm: v["제자리 쫓는 세기"],
+        cursorFireflyLinger: v["멈춘 뒤 사라지는 시간 (초)"],
+        cursorFireflyBright: v["마우스 반딧불이 밝기"],
+        cursorGlow: v["주변 밝히기 세기"],
+        cursorGlowRadius: v["밝히는 반경 (m)"],
         rainCount: v["빗방울 개수"] as number,
         rainSpeed: v["떨어지는 속도 (m/s)"],
         rainSpread: v["비 범위 (m)"],
