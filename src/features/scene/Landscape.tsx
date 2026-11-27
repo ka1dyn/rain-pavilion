@@ -39,6 +39,7 @@ export default function Landscape() {
           blur={n.blur}
           grassInReflection={n.grassInReflection}
           rippleRadius={n.rippleRadius}
+          rippleBake={n.rippleBake}
         />
       )}
       <Rain />

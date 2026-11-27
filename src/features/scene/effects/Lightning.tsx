@@ -166,6 +166,8 @@ export default function Lightning() {
 
   return (
     <pointLight
+      // 땅 확산광 굽기(ground/groundBake.ts)가 이 이름으로 번개 라이트를 뺀다
+      name="lightning"
       ref={lightRef}
       visible={lightOn}
       color={LIGHTNING_HEX}

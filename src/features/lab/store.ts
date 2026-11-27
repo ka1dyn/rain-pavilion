@@ -108,8 +108,11 @@ export interface SceneLab {
   blur: boolean; // 반사 밉맵 흐림
   grassInReflection: boolean;
   rippleRadius: number; // 빗방울 파문 탐색 반경 R. 픽셀당 (2R+1)² 반복, 0이면 끔
+  rippleBake: boolean; // 파문을 이음매 없는 타일 텍스처(512²)에 구워 수면은 한 번만 읽는다 (water/Water.tsx)
+  rippleFar: number; // 이 거리(m)부터 파문을 계산하지 않는다. 60% 지점부터 흐려진다
   reflectionEvery: number; // 반사를 몇 프레임에 한 번 다시 그릴지 (카메라가 멈춰 있으면 그 2배)
   terrainOpaque: boolean; // 돌 지형을 불투명으로 그리고 가장자리는 어두운 색으로 섞는다
+  terrainBake: boolean; // 돌 지형 확산광을 라이트맵으로 굽고 정반사만 실시간 (ground/groundBake.ts)
   skyLast: boolean; // 하늘을 불투명 물체 중 마지막에 그려 가려진 픽셀을 건너뛴다
   grainSingle: boolean; // 그레인을 블렌딩 한 번으로 그리는 근사 방식 (effects/Grain.tsx)
   // 조명. 11-26부터 장면 모델(정자·덩굴·가구·실외)은 이 값의 기본값으로 구운 라이트맵을 쓴다 (art/scripts/params.py BAKE_LIGHTS).
@@ -308,8 +311,11 @@ export const useLab = create<LabState>(() => ({
     blur: true,
     grassInReflection: false,
     rippleRadius: 1,
+    rippleBake: true,
+    rippleFar: 10,
     reflectionEvery: 2,
     terrainOpaque: true,
+    terrainBake: true,
     skyLast: true,
     grainSingle: false,
     moonOn: true,
