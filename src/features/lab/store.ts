@@ -113,7 +113,7 @@ export interface SceneLab {
   skyLast: boolean; // 하늘을 불투명 물체 중 마지막에 그려 가려진 픽셀을 건너뛴다
   grainSingle: boolean; // 그레인을 블렌딩 한 번으로 그리는 근사 방식 (effects/Grain.tsx)
   // 조명. 11-26부터 장면 모델(정자·덩굴·가구·실외)은 이 값의 기본값으로 구운 라이트맵을 쓴다 (art/scripts/params.py BAKE_LIGHTS).
-  // 여기 값은 맥북·땅(실시간)과 잔디·수면의 흉내 낸 등빛에만 닿는다. 그림자·잎 셰이더·갓 상한은 라이트맵에 들어 있다.
+  // 여기 값은 실시간으로 그리는 맥북·땅·지붕·덩굴(11-27), 유약 정반사와 잔디·수면의 흉내 낸 등빛에만 닿는다. 그림자·갓 상한은 라이트맵에 들어 있다.
   moonOn: boolean; // 달(방향광)
   lampOn: boolean; // 정자 펜던트 등. 끄면 잔디·수면에 흉내 낸 등 빛과 펜던트·스탠드 발광도 같이 끈다
   deskLampOn: boolean; // 책상 스탠드 점광원 (발광 모양은 lampOn을 따른다)
@@ -143,6 +143,11 @@ export interface SceneLab {
   grassLampGlow: number; // 잔디 잎끝에 더하는 등빛 배율 (조명 없는 셰이더라 흉내 낸다)
   waterLampGlow: number; // 수면에 번지는 등빛 배율
   lightningEnvFlash: number; // 번개 섬광 1일 때 더하는 환경맵 세기
+  // 덩굴 잎 셰이더 (models/materials.ts, 실시간으로 그리는 덩굴). 끄면 같은 색의 기본 Phong 잎으로 그린다
+  leafShader: boolean;
+  leafTrans: number; // 잎 뒤에서 오는 빛이 비쳐 나오는 정도
+  leafGlint: number; // 젖은 잎의 좁은 반짝임 세기
+  leafTint: string; // 잎을 비쳐 나온 빛의 색조
 }
 
 // 오프닝 제목 퇴장 방향 (intro/OpeningTitle.tsx). 둘 다 아래에서 솟는다
@@ -336,6 +341,10 @@ export const useLab = create<LabState>(() => ({
     grassLampGlow: 0.05,
     waterLampGlow: 0.02,
     lightningEnvFlash: 0.9,
+    leafShader: true,
+    leafTrans: 0.8,
+    leafGlint: 0.5,
+    leafTint: "#e4ff7a",
   },
 }));
 

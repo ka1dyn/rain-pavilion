@@ -173,8 +173,8 @@ THINGS = {
     "OUT_firewood": ["OUT_firewood", "OUT_firewood_rack"],
 }
 # 면 줄이기 목표 (삼각형 수). 모디파이어 적용 뒤 Decimate(collapse)로 줄인다. 홈 화면에 가까운 것은 줄이지 않는다
+# 11-27: 책상 의자(종이끈 좌판)는 줄이면 엮음이 깨져서 뺐다
 DECIMATE = {
-    "DESK_chair": 4000,  # 종이끈 좌판 (홈 화면에서는 가려진다)
     "LOUNGE_chair": 7000,
     "ROOM_telescope": 12000,
     "OUT_stones": 9000,
@@ -207,3 +207,6 @@ BAKE_LIGHTS = {
     "hemi": {"sky": "#1d2a4d", "ground": "#05070a", "intensity": 0.5},
     "ao": {"floor": 0.32, "gamma": 0.85},  # 60_export.py의 꼭짓점 AO와 같은 다듬기
 }
+# 굽지 않고 앱에서 실시간 조명으로 그리는 것 (11-27). 정반사·잎 투과·젖은 반짝임이 모습의 큰 부분이라 구우면 색이 너무 달라졌다.
+# 60_export.py는 이 메시에 예전처럼 꼭짓점 AO(+ 잎 색)만 넣고 라이트맵 UV를 뺀다. 덩굴 묶음(VINES)은 전부 실시간이다
+REALTIME = {"PAV_roof"}

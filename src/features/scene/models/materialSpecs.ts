@@ -3,6 +3,8 @@
 // optimize-models.mjs는 라이트맵을 구운 메시에서 이 표를 보고 재질을 합친다:
 //   색 텍스처(tex)가 있으면 T_<tex> 하나로 (tile·rot는 UV에, color·gain은 꼭짓점 색에), 그림(print)은 P_<print>,
 //   나머지(단색, 노멀만 쓰던 것)는 M_flat 하나로 (색은 꼭짓점 색에). 라이트맵 재질은 노멀맵을 쓰지 않는다.
+//   gloss 재질은 합치지 않고 G_<이름>으로 남긴다: 라이트맵 확산광 + 실시간 정반사 (11-27, 짙은 유약이 검게만 보였다).
+//   realtime 재질은 굽지 않은 메시(지붕, 덩굴)에서 예전처럼 실시간 Lambert·Phong(+ 노멀맵, 잎 셰이더)으로 그린다.
 
 export type Spec = {
   kind: "lambert" | "phong";
@@ -18,6 +20,8 @@ export type Spec = {
   lampGlow?: boolean; // 등 빛이 비쳐 보이는 갓 (리넨). 세기는 실험실 "갓 발광"
   gain?: number; // 어두운 스캔 텍스처를 밝힌다 (색에 곱하는 선형 배율, 1보다 클 수 있다)
   leaf?: boolean; // 잎 셰이더: 뒤에서 오는 빛이 비쳐 나오고 젖은 반짝임이 있다 (Phong에 덧붙인다)
+  gloss?: boolean; // 라이트맵 위에 실시간 정반사를 더한다 (shininess, specular). 빛을 거의 반사로만 보여 주는 윤나는 것
+  realtime?: boolean; // 굽지 않은 메시에서 실시간 조명으로 그린다. 노멀맵을 읽는다 (scripts/build-textures.mjs가 노멀을 만든다)
   print?: string; // 그림 텍스처 (TEX/{id}.ktx2). 반복·노멀 없이 UV 0~1을 그대로 쓴다 (스케치북 면, 포스트잇 낙서)
 };
 
@@ -27,7 +31,7 @@ export const SPECS: Record<string, Spec> = {
   M_deck: { kind: "lambert", tex: "teak_veneer", color: "#a49c96", tile: 1.6 },
   M_ceiling: { kind: "lambert", tex: "oak_veneer_05", color: "#fff2dc", tile: 1.0 },
   M_rafter: { kind: "lambert", tex: "white_oak_veneer", color: "#fff2e2", tile: 1.0, rot: true },
-  M_zinc: { kind: "phong", nor: "blue_metal_plate", color: "#5e6469", tile: 1.5, normalScale: 0.35, shininess: 38, specular: "#3c4146" },
+  M_zinc: { kind: "phong", realtime: true, nor: "blue_metal_plate", color: "#5e6469", tile: 1.5, normalScale: 0.35, shininess: 38, specular: "#3c4146" },
   M_steel_black: { kind: "phong", color: "#1d1e20", shininess: 30, specular: "#222222" },
   M_stainless: { kind: "phong", color: "#8c8e90", shininess: 60, specular: "#5a5a5a" },
   M_stone: { kind: "phong", tex: "mossy_rock", color: "#e4e4dc", gain: 2.4, tile: 0.9, shininess: 28, specular: "#262626" },
@@ -42,10 +46,10 @@ export const SPECS: Record<string, Spec> = {
   M_linen: { kind: "lambert", tex: "rough_linen", color: "#ffffff", tile: 0.4, lampGlow: true },
   M_cloth_cord: { kind: "lambert", color: "#1b1917" },
   M_brass: { kind: "phong", color: "#a27a3e", shininess: 60, specular: "#7a5c2e" },
-  M_ceramic: { kind: "phong", color: "#d9d3c7", shininess: 70, specular: "#303030" },
-  M_glaze: { kind: "phong", color: "#22262c", shininess: 80, specular: "#444444" },
-  M_coffee: { kind: "phong", color: "#1a0d06", shininess: 100, specular: "#505050" },
-  M_tea: { kind: "phong", color: "#6a3a10", shininess: 100, specular: "#404040" },
+  M_ceramic: { kind: "phong", gloss: true, color: "#d9d3c7", shininess: 70, specular: "#303030" },
+  M_glaze: { kind: "phong", gloss: true, color: "#22262c", shininess: 80, specular: "#444444" },
+  M_coffee: { kind: "phong", gloss: true, color: "#1a0d06", shininess: 100, specular: "#505050" },
+  M_tea: { kind: "phong", gloss: true, color: "#6a3a10", shininess: 100, specular: "#404040" },
   M_book_a: { kind: "lambert", nor: "book_pattern", color: "#2f4b3d", tile: 0.25 },
   M_book_b: { kind: "lambert", nor: "book_pattern", color: "#6c2b21", tile: 0.25 },
   M_paper: { kind: "lambert", color: "#e7e0d0" },
@@ -87,9 +91,9 @@ export const SPECS: Record<string, Spec> = {
   M_endgrain: { kind: "lambert", tex: "oak_veneer_05", color: "#f2dab4", tile: 0.3 },
   M_splitwood: { kind: "lambert", tex: "white_oak_veneer", color: "#fff0dc", tile: 0.6, rot: true },
   // 덩굴: 잎은 꼭짓점 색(잎마다 다른 초록 × AO)에 곱한다. 젖은 잎이라 정반사를 조금 준다
-  M_leaf: { kind: "phong", color: "#d0d0d0", shininess: 36, specular: "#3a3a3a", double: true, leaf: true },
+  M_leaf: { kind: "phong", realtime: true, color: "#d0d0d0", shininess: 36, specular: "#3a3a3a", double: true, leaf: true },
   // 책상 화분 잎 (11-26): 스탠드 전구에서 0.15~0.2m라 M_leaf 색이면 하얗게 뜬다 (받는 빛이 종이의 약 5배).
   //   기본색만 낮춘 같은 잎 셰이더. 따뜻한 스탠드 빛 아래라 연두빛이 돈다 (조명 단계에서 다듬는다)
   M_leaf_desk: { kind: "phong", color: "#6a6a6a", shininess: 36, specular: "#1e1e1e", double: true, leaf: true },
-  M_vine: { kind: "lambert", tex: "pine_bark", color: "#b4a494", tile: 0.3, rot: true },
+  M_vine: { kind: "lambert", realtime: true, tex: "pine_bark", color: "#b4a494", tile: 0.3, rot: true },
 };

@@ -1,7 +1,7 @@
 {
   "_comment": "art/scripts/55_compose.py가 만든다. 조도 = pow(라이트맵 텍셀, gamma) × scale",
   "desk": {
-    "scale": 31.5,
+    "scale": 29.5,
     "gamma": 4.0,
     "res": 2048
   },
@@ -9,10 +9,6 @@
     "_comment": "60_export.py: 꼭짓점 색 값 1이 뜻하는 AO' × 조도 (묶음 -> 재질). 앱이 재질 색에 곱한다",
     "desk": {
       "M_leaf_desk": 20.49
-    },
-    "vines": {
-      "M_vine": 2.02,
-      "M_leaf": 1.24
     },
     "room": {
       "M_leaf": 0.56
