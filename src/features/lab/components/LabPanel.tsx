@@ -92,7 +92,7 @@ export default function LabPanel() {
       },
     }),
     // 11-26: 장면 모델(정자·덩굴·가구·실외)의 조명·그림자는 이 기본값으로 구운 라이트맵이다 (art/scripts/params.py BAKE_LIGHTS).
-    //   여기 슬라이더는 맥북·땅(실시간)과 잔디·수면의 흉내 낸 등빛, 전구·갓·정원등 발광에만 닿는다
+    //   여기 슬라이더는 실시간으로 그리는 맥북·땅·지붕·덩굴(11-27), 유약 정반사, 잔디·수면의 흉내 낸 등빛, 전구·갓·정원등 발광에만 닿는다
     조명: folder({
       "달·하늘빛": folder({
         "달 켜기": true,
@@ -130,6 +130,13 @@ export default function LabPanel() {
         "정원등 발광": { value: 1.0, min: 0, max: 4, step: 0.05 },
         "잔디에 비친 등빛": { value: 0.05, min: 0, max: 0.3, step: 0.005 },
         "수면에 비친 등빛": { value: 0.02, min: 0, max: 0.2, step: 0.005 },
+      }),
+      // 덩굴 잎 (실시간, 11-27). 화분 잎은 구워서 닿지 않는다
+      잎: folder({
+        "잎 셰이더 (투과·젖은 반짝임)": true,
+        "잎 투과": { value: 0.8, min: 0, max: 3, step: 0.05 },
+        "잎 투과 색": "#e4ff7a",
+        "잎 젖은 반짝임": { value: 0.5, min: 0, max: 3, step: 0.05 },
       }),
       "재질 비교": folder({
         "재질 Lambert 테스트 (맥북 제외)": false,
@@ -496,6 +503,10 @@ export default function LabPanel() {
         grassLampGlow: v["잔디에 비친 등빛"],
         waterLampGlow: v["수면에 비친 등빛"],
         lightningEnvFlash: v["번개 환경맵 섬광"],
+        leafShader: v["잎 셰이더 (투과·젖은 반짝임)"],
+        leafTrans: v["잎 투과"],
+        leafGlint: v["잎 젖은 반짝임"],
+        leafTint: v["잎 투과 색"],
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -5,6 +5,7 @@
 //    - 색 텍스처(tex): T_<tex> 하나. tile·rot는 TEXCOORD_0에 곱하고(앱 placed()와 같은 변환), color·gain은 COLOR_0에 넣는다
 //    - 그림(print): P_<print> 하나. UV는 그대로, color는 COLOR_0에
 //    - 그 밖(단색, 노멀만 쓰던 것): M_flat 하나. color는 COLOR_0에, TEXCOORD_0은 지운다
+//    - gloss(윤나는 것): 합치지 않고 G_<이름>. 앱이 라이트맵 확산광에 실시간 정반사를 더한다 (shininess·specular가 재질마다 다르다)
 //    COLOR_0이 1을 넘으면 재질마다 가장 큰 값으로 나누고 그 값을 재질 extras.colorScale에 적는다 (앱이 재질 색에 곱한다).
 //    발광(E_*), 꼭짓점에 구운 잎·덩굴은 그대로 둔다.
 // 2. 같은 재질 메시를 하나로 합친다 (join). 이름이 있는 노드는 따로 둔다: KEEP (앱이 이름으로 찾는 것)
@@ -37,6 +38,7 @@ function linear(hex, gain = 1) {
 function target(name) {
   const spec = SPECS[name];
   if (!spec) throw new Error(`materialSpecs.ts에 없는 재질: ${name}`);
+  if (spec.gloss) return { key: `G_${name}`, spec, uv: "drop" };
   if (spec.print) return { key: `P_${spec.print}`, spec, uv: "keep" };
   if (spec.tex) return { key: `T_${spec.tex}`, spec, uv: "tile" };
   return { key: "M_flat", spec, uv: "drop" };

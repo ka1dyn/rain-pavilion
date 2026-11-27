@@ -6,7 +6,9 @@
 내보내기 전에 모든 묶음의 사본을 만든다 (모디파이어 적용, 월드 좌표, 원래 이름). 원본은 굽는 동안 숨기고 끝나면 되돌린다.
 - 라이트맵 묶음(params.LIGHTMAP)의 메시: 조명·그림자·AO는 라이트맵(50_bake.py, 55_compose.py)에 있다.
   두 번째 UV `Lightmap`을 TEXCOORD_1로 내보내고 꼭짓점 색은 넣지 않는다 (재질 색은 scripts/optimize-models.mjs가 넣는다).
-- 꼭짓점에 굽는 메시 (덩굴 묶음 전부, 잎 메시 = 점 속성 leaf_data):
+- 실시간 메시 (덩굴 묶음 전부, params.REALTIME = 지붕): 앱이 실시간 조명(Phong·잎 셰이더)으로 그린다 (11-27).
+  예전처럼 COLOR_0 = AO' (잎이면 × 잎 색)만 넣고 라이트맵 UV를 뺀다. 지붕은 긴 모서리를 25cm로 나눠 AO가 판 가운데에도 맺히게 한다.
+- 꼭짓점에 굽는 메시 (덩굴 밖의 잎 메시 = 점 속성 leaf_data: 책상 화분, 상자 선반 화분):
   COLOR_0 = AO' × 조도 E × (잎이면 잎 색) / scale. 조도는 앱과 같은 식(bakelight.py, params.BAKE_LIGHTS)이고,
   등 그림자 가림은 등 쪽으로 쏜 광선(VIS_RAYS개, 등 반지름 안에서 흩뜨림)으로 구한다. 잎은 양면이라 앞뒤를 같이 받는다.
   AO는 Cycles로 꼭짓점에 굽는다 (짧은 거리 0.35m). scale은 묶음·재질마다 bake.json "vertex"에 적는다 (앱 재질 색에 곱한다).
@@ -19,6 +21,7 @@ import os
 import random
 import time
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -42,14 +45,35 @@ AO_DISTANCE = 0.35  # 짧은 거리 AO (m): 접지, 틈, 부재 맞닿는 곳
 AO_SAMPLES = globals().get("AO_SAMPLES", 48)
 VIS_RAYS = globals().get("VIS_RAYS", 6)  # 꼭짓점마다 등 하나에 쏘는 그림자 광선 수
 CLIP = 99.5  # 꼭짓점 색 scale: 재질마다 이 백분위를 1로 둔다
+SPLIT = 0.25  # 실시간 메시의 긴 모서리를 나누는 간격 (m)
 
 # 잎 초록 (선형 RGB): 오래된 잎은 짙고, 어린 잎은 연하고 노랗다
 LEAF_OLD = [(0.020, 0.045, 0.016), (0.026, 0.052, 0.018), (0.017, 0.040, 0.020), (0.030, 0.050, 0.014)]
 LEAF_YOUNG = (0.070, 0.105, 0.025)
 
 
-def lightmapped(o):
-    return "Lightmap" in o.data.uv_layers and "leaf_data" not in o.data.attributes
+def is_leaf(o):
+    return "leaf_data" in o.data.attributes
+
+
+def is_realtime(o, col_name):
+    return col_name == "VINES" or o.name in P.REALTIME
+
+
+def densify(me):
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    buckets = {}
+    for e in bm.edges:
+        n = math.ceil(e.calc_length() / SPLIT) - 1
+        if n >= 1:
+            buckets.setdefault(min(n, 24), []).append(e)
+    for n, edges in sorted(buckets.items()):
+        edges = [e for e in edges if e.is_valid]
+        if edges:
+            bmesh.ops.subdivide_edges(bm, edges=edges, cuts=n, use_grid_fill=True)
+    bm.to_mesh(me)
+    bm.free()
 
 
 def make_copies():
@@ -57,13 +81,19 @@ def make_copies():
     dg = bpy.context.evaluated_depsgraph_get()
     tmp = lib.collection("EXPORT_TMP")
     lib.clear_collection(tmp)
-    groups, originals = {}, []
+    groups, originals, realtime = {}, [], set()
     for col_name in GROUPS:
         objs = [o for o in bpy.data.collections[col_name].all_objects if o.type == "MESH" and not o.hide_render]
         copies = []
         for o in objs:
             me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
             me.transform(o.matrix_world)
+            if is_realtime(o, col_name):
+                if "Lightmap" in me.uv_layers:
+                    me.uv_layers.remove(me.uv_layers["Lightmap"])
+                if col_name != "VINES" and not is_leaf(o):
+                    densify(me)
+                realtime.add(o.name)
             name = o.name
             o.name = name + "__src"
             o.data.name = o.data.name + "__src"
@@ -74,12 +104,28 @@ def make_copies():
             originals.append((o, name, o.hide_render))
             o.hide_render = True
         groups[col_name] = copies
-    return groups, originals
+    return groups, originals, realtime
 
 
-def vertex_lit(groups):
-    """꼭짓점에 굽는 사본 {묶음: [사본]}"""
-    return {g: [c for c in cs if g == "VINES" or "leaf_data" in c.data.attributes] for g, cs in groups.items()}
+def vertex_lit(groups, realtime):
+    """꼭짓점에 조명을 굽는 사본 {묶음: [사본]}: 실시간이 아닌 잎 메시"""
+    return {g: [c for c in cs if c.name not in realtime and is_leaf(c)] for g, cs in groups.items()}
+
+
+def write_ao_colors(objs):
+    """실시간 메시: COLOR_0 = AO' (잎이면 × 잎 색). 앱 실시간 재질이 vertexColors로 기본색에 곱한다"""
+    for o in objs:
+        attr = o.data.color_attributes["AO"]
+        c = np.zeros(len(attr.data) * 4, dtype=np.float32)
+        attr.data.foreach_get("color", c)
+        c = c.reshape(-1, 4)
+        ao = BL.ao_curve(c[:, 0], P.BAKE_LIGHTS["ao"])
+        rgb = np.repeat(ao[:, None], 3, axis=1)
+        if "leaf_data" in bpy.data.objects[o.name + "__src"].data.attributes:
+            rgb = rgb * leaf_tint(o, len(rgb))
+        c[:, :3] = rgb
+        c[:, 3] = 1
+        attr.data.foreach_set("color", c.ravel())
 
 
 def noshadow_hit(obj, face):
@@ -299,21 +345,23 @@ os.makedirs(MODELS_DIR, exist_ok=True)
 bpy.context.view_layer.update()
 t0 = time.time()
 srcs = [o for g in GROUPS for o in bpy.data.collections[g].all_objects
-        if o.type == "MESH" and not o.hide_render and (g == "VINES" or "leaf_data" in o.data.attributes)]
+        if o.type == "MESH" and not o.hide_render and is_leaf(o) and not is_realtime(o, g)]
 irr = vertex_irradiance(srcs)
 t1 = time.time()
-groups, originals = make_copies()
+groups, originals, realtime = make_copies()
 done, scales = [], {}
 try:
-    lit = vertex_lit(groups)
+    lit = vertex_lit(groups, realtime)
+    live = [c for cs in groups.values() for c in cs if c.name in realtime]
     for g, copies in groups.items():
         for c in copies:
-            if c not in lit[g]:  # 라이트맵 메시: 꼭짓점 색 없음
+            if c not in lit[g] and c.name not in realtime:  # 라이트맵 메시: 꼭짓점 색 없음
                 for a in list(c.data.color_attributes):
                     c.data.color_attributes.remove(a)
     lit_all = [c for cs in lit.values() for c in cs]
-    if BAKE_AO and lit_all:
-        bake_ao(lit_all)
+    if BAKE_AO and (lit_all or live):
+        bake_ao(lit_all + live)
+    write_ao_colors(live)
     for g, copies in lit.items():
         if copies:
             scales[GROUPS[g]] = write_vertex_colors(copies, irr)
@@ -332,6 +380,8 @@ with open(LAYOUT_PATH, "w") as fp:
 bake = json.load(open(BAKE_JSON)) if os.path.exists(BAKE_JSON) else {}
 vert = bake.setdefault("vertex", {})
 vert["_comment"] = "60_export.py: 꼭짓점 색 값 1이 뜻하는 AO' × 조도 (묶음 -> 재질). 앱이 재질 색에 곱한다"
+for stem in GROUPS.values():  # 내보낸 묶음은 새 값으로 바꾼다 (실시간으로 돌린 덩굴의 옛 값이 남지 않게)
+    vert.pop(stem, None)
 vert.update(scales)
 with open(BAKE_JSON, "w") as fp:
     json.dump(bake, fp, indent=2, ensure_ascii=False)
