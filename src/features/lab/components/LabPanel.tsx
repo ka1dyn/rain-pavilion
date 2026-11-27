@@ -197,7 +197,12 @@ export default function LabPanel() {
     물웅덩이: folder({
       "물웅덩이 켜기": true,
       // 패널 칸이 좁아 m 단위 소수(-0.030)가 "-0.0"으로 잘려 보이므로 cm로 표시한다
-      "수면 높이 (cm)": { value: -3, min: -12, max: 8, step: 0.5 },
+      "수면 높이 (cm)": { value: -7.5, min: -12, max: 8, step: 0.5 },
+      // 끄면 예전처럼 수면 평면을 땅 위에 따로 그린다
+      "땅에 물 그리기 (새 방식)": true,
+      "젖은 물가 폭 (mm)": { value: 6, min: 0, max: 30, step: 0.5 },
+      "젖은 돌 밝기": { value: 0.6, min: 0.2, max: 1, step: 0.05 },
+      "물가 전환 깊이 (mm)": { value: 3, min: 0.5, max: 15, step: 0.5 },
       "평면 반사": true,
       "반사 해상도": {
         value: 0.5,
@@ -475,6 +480,10 @@ export default function LabPanel() {
         rippleRadius: v["파문 반경 R"] as number,
         rippleBake: v["파문 굽기 (타일 텍스처)"],
         rippleFar: v["파문 거리 (m)"],
+        puddleInGround: v["땅에 물 그리기 (새 방식)"],
+        puddleDampBand: v["젖은 물가 폭 (mm)"] / 1000,
+        puddleDampDark: v["젖은 돌 밝기"],
+        puddleEdge: v["물가 전환 깊이 (mm)"] / 1000,
         reflectionEvery: v["반사 갱신 간격 (프레임)"] as number,
         terrainOpaque: v["돌 지형 불투명 처리"],
         terrainBake: v["돌 지형 확산광 굽기"],

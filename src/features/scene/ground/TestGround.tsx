@@ -6,6 +6,7 @@ import { degToRad } from "three/src/math/MathUtils.js";
 import { useLab } from "@/features/lab/store";
 import { REFLECT_LAYER } from "../constants";
 import { terrainLayout } from "../terrain";
+import { patchPuddle } from "../water/puddle";
 import {
   GroundBaker,
   groundBakeUniforms,
@@ -50,7 +51,7 @@ export function GroundBase({ size = 15, opaque = false, ...props }: any) {
     });
   }, [maps, alphaMap, repeat]);
 
-  // 확산광 굽기 (groundBake.ts). 끄면 예전처럼 MeshStandard 하나가 화면과 물웅덩이 반사에 모두 그려진다
+  // 확산광 굽기 (groundBake.ts). 끄면 예전 PBR 재질로 그린다
   const bakeOn = useLab((s) => s.scene.terrainBake);
 
   // 화면 메시·반사 메시·굽기 메시가 같은 격자를 쓴다
@@ -61,7 +62,8 @@ export function GroundBase({ size = 15, opaque = false, ...props }: any) {
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   // variant: "realtime" = 예전 PBR, "display" = 구운 확산광 + 실시간 정반사, "reflect" = 구운 확산광만
-  const makeMaterial = (variant: "realtime" | "display" | "reflect") => {
+  // puddle: 땅 셰이더 안의 물웅덩이 (water/puddle.ts). 화면용 메시에만 붙인다
+  const makeMaterial = (variant: "realtime" | "display" | "reflect", puddle: boolean) => {
     const lit = variant !== "reflect";
     const material = new THREE.MeshStandardMaterial({
       transparent: !opaque,
@@ -80,6 +82,7 @@ export function GroundBase({ size = 15, opaque = false, ...props }: any) {
     material.onBeforeCompile = (shader) => {
       if (variant === "display") patchBakedDisplay(shader);
       if (variant === "reflect") patchBakedReflect(shader);
+      if (puddle) patchPuddle(shader, maps[3]);
       if (!opaque) return;
       shader.uniforms.uEdgeColor = { value: EDGE_COLOR };
       shader.fragmentShader = shader.fragmentShader
@@ -98,34 +101,34 @@ export function GroundBase({ size = 15, opaque = false, ...props }: any) {
           "#include <fog_fragment>\ngl_FragColor.rgb = mix(uEdgeColor, gl_FragColor.rgb, edgeFade);",
         );
     };
-    material.customProgramCacheKey = () => `ground-${variant}-${opaque ? "opaque-edge" : "blend"}`;
+    material.customProgramCacheKey = () =>
+      `ground-${variant}-${puddle ? "puddle" : "dry"}-${opaque ? "opaque-edge" : "blend"}`;
     return material;
   };
   const rockMaterial = useMemo(
-    () => makeMaterial(bakeOn ? "display" : "realtime"),
+    () => makeMaterial(bakeOn ? "display" : "realtime", true),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [maps, alphaMap, opaque, bakeOn],
   );
   useEffect(() => () => rockMaterial.dispose(), [rockMaterial]);
   const reflectMaterial = useMemo(
-    () => (bakeOn ? makeMaterial("reflect") : null),
+    () => makeMaterial(bakeOn ? "reflect" : "realtime", false),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [maps, alphaMap, opaque, bakeOn],
   );
-  useEffect(() => () => reflectMaterial?.dispose(), [reflectMaterial]);
+  useEffect(() => () => reflectMaterial.dispose(), [reflectMaterial]);
 
   const baker = useMemo(() => (bakeOn ? new GroundBaker(makeBakeMaterial(maps)) : null), [bakeOn, maps]);
   useEffect(() => () => baker?.dispose(), [baker]);
 
   const mesh = useRef<THREE.Mesh>(null!);
-  const reflectMesh = useRef<THREE.Mesh>(null);
-  // 굽기를 켜면 화면 메시는 메인 카메라(레이어 0)에만, 반사 메시는 반사 카메라에만 보인다.
-  // 끄면 예전처럼 화면 메시가 두 카메라 모두에 보인다 (Models.tsx는 지형을 ReflectLayer로 감싸지 않는다)
+  const reflectMesh = useRef<THREE.Mesh>(null!);
+  // 화면 메시는 메인 카메라(레이어 0)에만, 반사 메시는 반사 카메라에만 보인다.
+  // 화면 메시는 물웅덩이 반사 텍스처를 읽으므로 반사 패스에 그리면 안 된다 (Models.tsx는 지형을 ReflectLayer로 감싸지 않는다)
   useLayoutEffect(() => {
-    if (bakeOn) mesh.current.layers.set(0);
-    else mesh.current.layers.enable(REFLECT_LAYER);
-    reflectMesh.current?.layers.set(REFLECT_LAYER);
-  }, [bakeOn]);
+    mesh.current.layers.set(0);
+    reflectMesh.current.layers.set(REFLECT_LAYER);
+  }, []);
 
   useFrame(({ gl, scene, camera }) => {
     if (!baker) return;
@@ -152,15 +155,13 @@ export function GroundBase({ size = 15, opaque = false, ...props }: any) {
         // 불투명일 때는 잔디·퍼걸러 다음에 그려서, 그 뒤에 가려진 비싼 PBR 픽셀을 깊이 테스트로 거른다
         renderOrder={opaque ? 10 : 0}
       />
-      {reflectMaterial && (
-        <mesh
-          ref={reflectMesh}
-          rotation={[degToRad(-90), 0, 0]}
-          geometry={geometry}
-          material={reflectMaterial}
-          renderOrder={opaque ? 10 : 0}
-        />
-      )}
+      <mesh
+        ref={reflectMesh}
+        rotation={[degToRad(-90), 0, 0]}
+        geometry={geometry}
+        material={reflectMaterial}
+        renderOrder={opaque ? 10 : 0}
+      />
     </group>
   );
 }

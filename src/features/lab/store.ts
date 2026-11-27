@@ -109,6 +109,10 @@ export interface SceneLab {
   grassInReflection: boolean;
   rippleRadius: number; // 빗방울 파문 탐색 반경 R. 픽셀당 (2R+1)² 반복, 0이면 끔
   rippleBake: boolean; // 파문을 이음매 없는 타일 텍스처(512²)에 구워 수면은 한 번만 읽는다 (water/Water.tsx)
+  puddleInGround: boolean; // 물웅덩이를 땅 셰이더 안에 그린다 (water/puddle.ts). 끄면 예전 수면 평면
+  puddleDampBand: number; // 수면보다 이만큼 높은 곳까지 돌이 젖어 보인다 (m, 높이맵 기준)
+  puddleDampDark: number; // 젖은 돌 색 배율
+  puddleEdge: number; // 물가에서 고인 물로 넘어가는 깊이 (m)
   rippleFar: number; // 이 거리(m)부터 파문을 계산하지 않는다. 60% 지점부터 흐려진다
   reflectionEvery: number; // 반사를 몇 프레임에 한 번 다시 그릴지 (카메라가 멈춰 있으면 그 2배)
   terrainOpaque: boolean; // 돌 지형을 불투명으로 그리고 가장자리는 어두운 색으로 섞는다
@@ -305,7 +309,7 @@ export const useLab = create<LabState>(() => ({
     lightningStrength: 1,
     lightningNow: 0,
     puddles: true,
-    waterLevel: -0.03,
+    waterLevel: -0.075,
     reflection: true,
     reflectionRes: 0.5,
     blur: true,
@@ -313,6 +317,10 @@ export const useLab = create<LabState>(() => ({
     rippleRadius: 1,
     rippleBake: true,
     rippleFar: 10,
+    puddleInGround: true,
+    puddleDampBand: 0.006,
+    puddleDampDark: 0.6,
+    puddleEdge: 0.003,
     reflectionEvery: 2,
     terrainOpaque: true,
     terrainBake: true,
