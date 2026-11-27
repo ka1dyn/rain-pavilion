@@ -7,6 +7,7 @@ import { clumpNoise, getWindTexture } from "../noise";
 import { InteractionMap } from "./interaction";
 import { terrainLayout, useTerrainSampler } from "../terrain";
 import { lightningUniforms } from "../lightningUniforms";
+import { CURSOR_GLOW_GLSL, cursorGlowUniforms } from "./cursorGlow";
 import { clearDistance } from "../models/layout";
 
 // 인스턴스 잔디: 위로 갈수록 좁아지는 띠 하나를 InstancedMesh로 수만 번 그린다 (드로우콜 1).
@@ -166,6 +167,7 @@ const fragmentShader = /* glsl */ `
   varying vec3 vWorld;
   varying float vEdge;
   uniform vec3 uEdgeColor;
+  ${CURSOR_GLOW_GLSL}
 
   void main() {
     vec3 color = mix(uBase, uTip, vHeight * vHeight);
@@ -175,6 +177,8 @@ const fragmentShader = /* glsl */ `
     color += uLampColor * uLampIntensity * vHeight / (1.0 + dot(d, d) * 0.6);
     // 번개: 하늘에서 오는 빛이라 위를 향한 잎끝이 더 밝고, 바람 마루도 살짝 더 번쩍인다
     color += uFlashColor * uFlash * (0.04 + 0.22 * vHeight * vHeight) * (0.8 + vWind * 0.4);
+    // 마우스 반딧불이(cursorGlow.ts): 낮게 나는 빛이라 잎 3차원 거리로 줄이고, 뿌리 쪽도 조금 밝힌다
+    color += cursorGlow(vWorld) * (0.3 + 0.7 * vHeight);
     // 땅이 투명해지며 뒤의 어두운 하늘에 녹아드는 것처럼, 가장자리 잎은 같은 어두운 색으로 섞는다
     color = mix(uEdgeColor, color, vEdge);
     gl_FragColor = vec4(color, 1.0);
@@ -260,6 +264,7 @@ export default function Grass({
           uLampColor: { value: new THREE.Color() },
           uLampIntensity: { value: 0 },
           ...lightningUniforms(),
+          ...cursorGlowUniforms(),
         },
       }),
     [wind, cursorPush],

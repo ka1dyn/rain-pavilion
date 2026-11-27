@@ -7,6 +7,7 @@ import Water from "./water/Water";
 import ReflectLayer from "./components/ReflectLayer";
 import Grain from "./effects/Grain";
 import Fireflies from "./grass/Fireflies";
+import CursorFireflies from "./grass/CursorFireflies";
 import { useLab } from "@/features/lab/store";
 
 const FOG_COLOR = "#0a1020";
@@ -45,6 +46,7 @@ export default function Landscape() {
       )}
       <Rain />
       <Fireflies />
+      <CursorFireflies />
       <Grain />
     </>
   );

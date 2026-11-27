@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { LIGHTNING, LIGHTNING_COLOR } from "../lightningUniforms";
+import { CURSOR_GLOW, CURSOR_GLOW_GLSL } from "../grass/cursorGlow";
 
 // 돌 지형 확산광 굽기 (11-27).
 // 땅은 MeshStandard라 보이는 픽셀마다 달·펜던트·책상 스탠드·번개(점광원 4개) + 하늘빛 + 환경맵 2번을 계산했다.
@@ -10,6 +11,7 @@ import { LIGHTNING, LIGHTNING_COLOR } from "../lightningUniforms";
 
 export const GROUND_BAKE_SIZE = 2048; // 17m 땅에서 텍셀 하나 ≈ 8mm. 2.3번 반복되는 1k 노멀맵 굴곡이 확산광에 남는다
 const FLASH = 0.5; // 번개 섬광이 땅 확산광에 더하는 세기 (models/materials.ts의 FLASH와 같은 값)
+const CURSOR_GLOW_GROUND = 0.6; // 마우스 반딧불이 빛이 땅 확산광에 더하는 배율 (잔디 아래 돌은 덜 밝힌다)
 
 export const groundBakeUniforms = {
   uGroundBake: { value: null as THREE.Texture | null },
@@ -118,7 +120,7 @@ vec4 groundBake = texture2D( uGroundBake, vBakeUv );
 #endif
 `;
 
-const BAKED_DIFFUSE = `vec3 totalDiffuse = diffuseColor.rgb * ( groundBake.rgb + uFlashColor * ( uFlash * ${FLASH.toFixed(2)} ) );`;
+const BAKED_DIFFUSE = `vec3 totalDiffuse = diffuseColor.rgb * ( groundBake.rgb + uFlashColor * ( uFlash * ${FLASH.toFixed(2)} ) + cursorGlow( vGlowWorld ) * ${CURSOR_GLOW_GROUND.toFixed(2)} );`;
 const TOTAL_DIFFUSE = "vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;";
 
 const PARS = /* glsl */ `
@@ -129,12 +131,22 @@ uniform float uLampDistance;
 uniform float uLampDecay;
 uniform float uFlash;
 uniform vec3 uFlashColor;
+varying vec3 vGlowWorld;
+${CURSOR_GLOW_GLSL}
 `;
 
 function bindUniforms(shader: THREE.WebGLProgramParametersWithUniforms) {
   Object.assign(shader.uniforms, groundBakeUniforms);
   shader.uniforms.uFlash = LIGHTNING;
   shader.uniforms.uFlashColor = { value: LIGHTNING_COLOR };
+  Object.assign(shader.uniforms, CURSOR_GLOW);
+  // 마우스 반딧불이 빛을 재려고 변위까지 적용한 월드 위치를 넘긴다
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", "#include <common>\nvarying vec3 vGlowWorld;")
+    .replace(
+      "#include <project_vertex>",
+      "#include <project_vertex>\nvGlowWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;",
+    );
 }
 
 /** 화면용: 구운 확산광 + 실시간 정반사 */

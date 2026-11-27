@@ -91,6 +91,18 @@ export interface SceneLab {
   fireflyFalloff: number; // 거리 감쇠 (1 = 실제 원근, 0 = 같은 크기)
   fireflyMinPx: number; // 최소 크기 (CSS px)
   fireflyMaxHeight: number; // 가장 높이 나는 높이 (m). 대부분은 잔디 끝 근처에 머문다
+  cursorFireflies: boolean; // 커서에 붙는 빛 + 뒤늦게 따라오는 반딧불이 (grass/CursorFireflies.tsx)
+  cursorFireflyCount: number; // 따라오는 반딧불이 수 (최대 48)
+  cursorFireflySize: number; // 기준 지름 (m). 빠른 쪽은 0.8~1.3배, 느린 쪽은 0.4~1.1배
+  cursorFireflySizeJitter: number; // 크기 불규칙성 (0 = 범위 가운데로 고르게, 1 = 범위를 다 쓴다)
+  cursorFireflyLagMin: number; // 가장 빠른 반딧불이가 늦는 시간 (초)
+  cursorFireflyLagMax: number; // 가장 느린 반딧불이가 늦는 시간 (초)
+  cursorFireflyFollow: number; // 반딧불이가 따라가는 길(보이지 않는 기준점)의 최대 속도 (m/s)
+  cursorFireflySwarm: number; // 반딧불이가 제 자리를 쫓는 용수철 세기 배율
+  cursorFireflyLinger: number; // 커서가 멈춘 뒤 사라지기 시작할 때까지 (초)
+  cursorFireflyBright: number; // 반딧불이 점 밝기
+  cursorGlow: number; // 커서 빛이 잔디·땅을 밝히는 세기 (셰이더, grass/cursorGlow.ts)
+  cursorGlowRadius: number; // 빛이 닿는 거리 (m)
   rainCount: number; // 빗방울 개수 (기존 300)
   rainSpeed: number; // 떨어지는 속도 m/s (기존 6)
   rainSpread: number; // 비가 내리는 정사각형 한 변 m (기존 10)
@@ -292,13 +304,25 @@ export const useLab = create<LabState>(() => ({
     meteorNow: 0,
     treeLayers: 3,
     treeHeight: 1,
-    fireflies: 30,
+    fireflies: 20,
     fireflySize: 0.07,
     fireflyBright: 1.5,
     fireflySpeed: 1.2,
     fireflyFalloff: 0.4,
     fireflyMinPx: 5,
     fireflyMaxHeight: 1.3,
+    cursorFireflies: true,
+    cursorFireflyCount: 12,
+    cursorFireflySize: 0.05,
+    cursorFireflySizeJitter: 1,
+    cursorFireflyLagMin: 0.06,
+    cursorFireflyLagMax: 2.5,
+    cursorFireflyFollow: 4,
+    cursorFireflySwarm: 1,
+    cursorFireflyLinger: 2.5,
+    cursorFireflyBright: 1.6,
+    cursorGlow: 0.02,
+    cursorGlowRadius: 1.85,
     rainCount: 300,
     rainSpeed: 7.5,
     rainSpread: 12,
