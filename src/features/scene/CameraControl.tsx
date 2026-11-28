@@ -12,8 +12,9 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { homeFov, homePose, isCameraMoving, overviewPose, screenFov } from "@/shared/hooks/useCameraAnim";
 import { applyViewShift, homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { homeMotion } from "@/shared/utils/homeMotion";
+import { useLab } from "@/features/lab/store";
 
-// 홈 화면 움직임 크기: 마우스 시차(m), 호버 다가가기(화면까지 거리 비율)
+// 홈 화면 움직임 크기: 마우스 시차(m, 실험실 "홈 마우스 시차 세기" 1일 때), 호버 다가가기(화면까지 거리 비율)
 const HOME_PARALLAX = { x: 0.05, y: 0.025 };
 const HOME_FOCUS = 0.07;
 
@@ -165,6 +166,7 @@ export default function CameraControl() {
     const overlay = useOverlay.getState();
     if (overlay.type === OverlayTypes.HOME && overlay.active && !isCameraMoving()) {
       const { pos, target } = homePose();
+      const k = useLab.getState().scene.homeParallax;
       const v = motionTmp.current;
       v.forward.set(target.x - pos.x, target.y - pos.y, target.z - pos.z);
       const dist = v.forward.length();
@@ -173,8 +175,8 @@ export default function CameraControl() {
       camera.position
         .set(pos.x, pos.y, pos.z)
         .addScaledVector(v.forward, dist * HOME_FOCUS * c.focus)
-        .addScaledVector(v.right, HOME_PARALLAX.x * c.x)
-        .addScaledVector(v.up, HOME_PARALLAX.y * c.y);
+        .addScaledVector(v.right, HOME_PARALLAX.x * k * c.x)
+        .addScaledVector(v.up, HOME_PARALLAX.y * k * c.y);
       camera.lookAt(target.x, target.y, target.z);
       const aspect = size.width / size.height;
       viewShift.value = homeShift(aspect);
