@@ -1,21 +1,18 @@
 import { cn } from "@/shared/utils";
 import LocalClock from "./LocalClock";
 import SoundControl from "./sound/SoundControl";
-import FireflyToggle from "./FireflyToggle";
 
-// 화면 왼쪽 아래 상태 줄: 시간 · 소리 아이콘 (+ 탐험에서는 마우스 반딧불이 토글). 홈과 탐험이 같은 모양으로 쓴다.
+// 화면 왼쪽 아래 상태 줄: 시간 · 소리 아이콘. 홈과 탐험이 같은 모양으로 쓴다.
 // 글자는 하단 줄 글씨체(Roboto Mono 13px 대문자)로, 색은 #c4c4c4 (11-26: 잔디 위에서 묻혀서 #a3a3a3에서 올렸다).
 
-// 시간·소리 아이콘·반딧불이 토글. 좁은 화면(휴대폰)에서는 시간을 숨긴다.
-// 마우스 반딧불이는 탐험 화면에서만 나오므로 토글도 탐험에서만 띄운다 (fireflies)
-export function StatusItems({ fireflies = false }: { fireflies?: boolean }) {
+// 시간·소리 아이콘. 좁은 화면(휴대폰)에서는 시간을 숨긴다.
+export function StatusItems() {
   return (
     <>
       <span className="hidden sm:inline">
         <LocalClock />
       </span>
       <SoundControl />
-      {fireflies && <FireflyToggle />}
     </>
   );
 }

@@ -150,9 +150,9 @@ export default function HomeOverlay({
             className="home-reveal mb-3 md:mb-4 flex items-center gap-3 font-roboto text-[11px] uppercase tracking-[0.32em] text-[#a3a3a3]"
             style={order(2)}
           >
-            <span className="h-px w-8 bg-[#a3a3a3]" />
+            {/* <span className="h-px w-8 bg-[#a3a3a3]" /> */}
             {HOME_COPY.eyebrow}
-            <span className="h-px w-8 bg-[#a3a3a3]" />
+            {/* <span className="h-px w-8 bg-[#a3a3a3]" /> */}
           </p>
           <h1
             className={cn(
@@ -167,7 +167,7 @@ export default function HomeOverlay({
         <div className="flex flex-col items-center">
           {/* 휴대폰(md 미만)에서는 설명을 띄우지 않는다 (11-26). 제목 아래에 버튼만 둔다 */}
           <p
-            className="home-reveal mb-7 hidden max-w-[560px] text-[16px] leading-relaxed md:block text-[#cfcfcf] [text-shadow:0_1px_12px_rgba(0,0,0,0.6)]"
+            className="home-reveal mb-7 hidden max-w-[560px] text-[16px] leading-relaxed md:block text-[#cfcfcf] [text-shadow:0_1px_12px_rgba(0,0,0,0.6)] whitespace-pre-line"
             style={order(4)}
           >
             {HOME_COPY.description}

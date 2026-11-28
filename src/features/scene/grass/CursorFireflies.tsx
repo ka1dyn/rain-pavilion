@@ -1,5 +1,5 @@
 import { useLab } from "@/features/lab/store";
-import { OverlayTypes, useCursorFireflies, useOverlay } from "@/shared/stores";
+import { OverlayTypes, useOverlay } from "@/shared/stores";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -112,10 +112,7 @@ interface Follower {
 }
 
 export default function CursorFireflies() {
-  // 실험실 스위치와 화면 왼쪽 아래 토글(FireflyToggle.tsx)이 둘 다 켜져 있어야 보인다
-  const labOn = useLab((s) => s.scene.cursorFireflies);
-  const userOn = useCursorFireflies((s) => s.cursorFireflies);
-  const on = labOn && userOn;
+  const on = useLab((s) => s.scene.cursorFireflies);
   const count = useLab((s) => s.scene.cursorFireflyCount);
   const gl = useThree((s) => s.gl);
   const points = useRef<THREE.Points>(null!);
