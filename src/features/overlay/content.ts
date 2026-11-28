@@ -4,7 +4,7 @@ export const HOME_COPY = {
   eyebrow: "Frontend developer",
   title: { serif: "Rain", sans: "Pavilion" },
   description:
-    "A small workspace under a pavilion, on a night that won't stop raining. Step inside to see what I've been building.",
+    "A small workspace under a pavilion, on a night that won't stop raining.\n Step inside to see what I've been building.",
   primary: "View projects",
   secondary: "Explore the pavilion",
   copyright: "© 2026 ka1dyn",

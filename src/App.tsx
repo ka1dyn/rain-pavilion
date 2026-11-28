@@ -45,11 +45,11 @@ function App() {
         <Suspense fallback={null}>
           {/* 툴바의 z-index(약 10만)는 인트로·오버레이(z-10000001 등)보다 낮아 가려진다.
               portalContainer를 넘기면 브라우저 최상위 레이어(Popover API)에 떠서 z-index와 상관없이 맨 위에 온다 */}
-          <Agentation
+          {/* <Agentation
             endpoint="http://localhost:4747"
             appName="Rain Pavilion"
             portalContainer={document.body}
-          />
+          /> */}
         </Suspense>
       )}
     </>
