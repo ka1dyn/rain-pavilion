@@ -1,0 +1,27 @@
+{
+  "projects": [
+    {
+      "repo": "https://github.com/ka1dyn/rain-pavilion.git",
+      "description": "개인 개발 공간을 모티브로 한 Full 3D 인터랙티브 웹 포트폴리오",
+      "thumbnail": "/content/images/workspace_thumbnail.png",
+      "icon": "umbrella"
+    },
+    {
+      "repo": "https://github.com/ka1dyn/wiki.git",
+      "description": "Obsidian 노트 기반 자동화 개발 블로그",
+      "thumbnail": "/content/images/dev_libary.jpg",
+      "icon": "book"
+    },
+    {
+      "repo": "https://github.com/ka1dyn/GenVideo.git",
+      "category": "ai"
+    },
+    {
+      "repo": "https://github.com/ka1dyn/2023fall_41class_team2.git",
+      "description": "입력된 Java code의 carbon footprint를 보여주는 웹사이트",
+      "thumbnail": "/content/images/ecode.png",
+      "members": 6,
+      "icon": "sprout"
+    }
+  ]
+}

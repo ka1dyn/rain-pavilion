@@ -1,17 +1,19 @@
 import { create } from "zustand";
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
 import { useLab } from "@/features/lab/store";
+import { PROJECTS } from "@/features/screen/projects";
 import { TITLE_TEXTURE } from "./constants";
 
 // 인트로 로딩 동안 미리 받아 두는 이미지·글꼴. 3D 모델·텍스처·소리는 three의 로딩 매니저(useProgress)가 따로 센다.
 // 이미지는 받기만 하지 않고 디코딩까지 끝내 둔다(img.decode). 그래야 맥북 화면 배경(3000 ~ 3840px)을
 // 처음 그리거나 바꿀 때 메인 스레드에서 디코딩하느라 프레임이 끊기지 않는다.
-// 프로젝트 글(public/content)의 이미지·GIF(약 34MB)는 글을 열 때 받는다.
+// projects 창 카드 썸네일도 여기서 받는다. 프로젝트 글(public/content/projects)의 이미지·GIF(약 29MB)는 글을 열 때 받는다.
 
 // 제목 돌 질감은 기본으로 쓸 때만 미리 받는다 (11-25부터 기본은 질감 없음. 실험실에서 켜면 그때 받는다)
 const IMAGES = [
   ...new Set<string>([
     ...Object.values(PUBLIC_IMAGES),
+    ...PROJECTS.map((p) => p.thumbnail).filter(Boolean),
     ...(useLab.getState().titleTexture ? [TITLE_TEXTURE] : []),
   ]),
 ];

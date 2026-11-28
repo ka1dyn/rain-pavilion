@@ -1,6 +1,7 @@
-import { Book, Home, Sprout, Umbrella } from "lucide-react";
+import { Home } from "lucide-react";
 import { useMemo } from "react";
 import NavItem from "./NavItem";
+import { PROJECT_GROUPS, projectIcon } from "../projects";
 
 interface NavContentProps {
   name: string;
@@ -14,23 +15,22 @@ function ProjectNavContent({ name }: { name: string }) {
         Home
       </NavItem>
 
-      <div className="flex flex-col gap-3">
-        <h2 className="pl-3 text-muted-foreground">Web projects</h2>
-        <div className="flex flex-col gap-2">
-          <NavItem name={name} content={"/content/project_workspace.md"}>
-            <Umbrella className="text-blue-500" />
-            Ka1dyn workspace
-          </NavItem>
-          <NavItem name={name} content={"/content/project_ecode.md"}>
-            <Sprout className="text-blue-500" />
-            Ecode
-          </NavItem>
-          <NavItem name={name} content={"/content/project_devlibrary.md"}>
-            <Book className="text-blue-500" />
-            Dev libary
-          </NavItem>
+      {PROJECT_GROUPS.map((group) => (
+        <div key={group.id} className="flex flex-col gap-3">
+          <h2 className="pl-3 text-muted-foreground">{group.title}</h2>
+          <div className="flex flex-col gap-2">
+            {group.projects.map((project) => {
+              const Icon = projectIcon(project);
+              return (
+                <NavItem key={project.id} name={name} content={project.content}>
+                  <Icon className="shrink-0 text-blue-500" />
+                  <span className="truncate">{project.name}</span>
+                </NavItem>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      ))}
     </div>
   );
 }

@@ -3,11 +3,8 @@
 ## 프로젝트 개요
 
 - 📌 &nbsp; 프로젝트명: Ka1dyn workspace
-- 🧑🏻‍💻 &nbsp; 팀원: 1명
 - 🗓️ &nbsp; 기간: 2025.12.05 ~ 2026.2.24
-- 🍀 &nbsp; github: <a href="https://github.com/ka1dyn/ka1dyn-workspace" target="_blank" rel="noopener noreferrer">github repo</a>
 - ✈️ &nbsp; service url: <a href="https://workspace.ka1dyn.com" target="_blank" rel="noopener noreferrer">ka1dyn-workspace</a>
-- ✅ &nbsp; 맡은 역할: 기획, 디자인, 프론트엔드 개발, 배포
 
 ## 프로젝트 배경
 
@@ -22,26 +19,26 @@
 ## 기술스택
 <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; min-height: 40px;">
   <img
-    src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB"
+    src="/content/projects/rain-pavilion/assets/a6ab6d4bc9b6.svg"
     style="display: block; height: 40px; margin: 0;"
   />
   <img
-    src="https://img.shields.io/badge/React_Three_Fiber-000000?style=for-the-badge&logo=three.js&logoColor=white"
+    src="/content/projects/rain-pavilion/assets/17e5bcbf3823.svg"
     alt="R3F Badge"
     style="display: block; height: 40px; margin: 0;"
   />
   <img
-    src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwind-css&logoColor=white"
+    src="/content/projects/rain-pavilion/assets/8ceac14f9f78.svg"
     alt="Tailwind CSS Badge"
     style="display: block; height: 40px; margin: 0;"
   />
   <img
-    src="https://img.shields.io/badge/Zustand-443E38?style=for-the-badge&logo=react&logoColor=61DAFB"
+    src="/content/projects/rain-pavilion/assets/5e7db953e38b.svg"
     alt="Zustand Badge"
     style="display: block; height: 40px; margin: 0;"
   />
   <img
-    src="https://img.shields.io/badge/GSAP-88CE02?style=for-the-badge&logo=greensock&logoColor=black"
+    src="/content/projects/rain-pavilion/assets/cc795e2f8849.svg"
     alt="GSAP Badge"
     style="display: block; height: 40px; margin: 0;"
   />
@@ -54,6 +51,12 @@
 - Gsap
 
 단일 페이지(Single Page) 기반의 UI 기능이 핵심인 프로젝트 특성을 고려하여 React를 개발 프레임워크로 채택했다. 또한, React 생태계와 높은 호환성을 가진 React Three Fiber(R3F)를 활용하여, 순수 Three.js 대비 효율적인 방식으로 3D Scene을 구축했다.
+
+## Test
+```
+$ npm install
+$ npm run dev
+```
 
 ## 핵심 기술 설명
 
@@ -84,48 +87,27 @@
 - css 역스케일링을 활용한 스크린 텍스트 해상도 개선
 
 
-## UI 설명
+## UI
 
 1. Loading Page
-    <img src="/content/images/loading.gif" style="width:100%;">
 
-    이미지, 3d model을 로드하는 동안 사용자 경험을 해치지 않기 위해 추가한 UI이다.
-    텍스트 애니메이션이 끝나도 로드가 끝나지 않았다면 `Loading...` 메시지가 출력되며,
-    로드가 완료되면 start버튼이 나온다. 시작 버튼을 누르면 Scene이 보이면서 시작 애니메이션 실행된다.
+![loading](/content/projects/rain-pavilion/assets/cc3d29fc6326.webp)
 
 2. Canvas Scene
-   <img src="/content/images/zoom.gif" style="width:100%;">
-   
-   마우스로 카메라 위치와 회전을 조절할 수 있다. 클릭 및 이동 시 회전이 가능하고,
-   스크롤을 통해 줌인, 줌아웃이 가능하다. 구성 요소들은 다음과 같다.
-   
-   - 3d models
-   - 떨어지는 빗방울, 비에 젖은 노면
-   - 구름 배경
-   - 번개 효과
-   - 맥북 스크린
-   - 배경음, 환경음
 
-3. Overlay
-    <img src="/content/images/workspace_overlay.gif" style="width:100%;">
-    왼쪽 상단에 시각효과와 사운드 옵션을 수정할 수 있는 버튼을 추가했다.
-    빛의 색과 강도를 바꿀 수 있으며, 음량을 조절할 수 있다.
+![zoom](/content/projects/rain-pavilion/assets/aebddae56c85.webp)
 
+4. Overlay
 
-    <img src="/content/images/overlay-2.gif" style="width:100%;">
-    오른쪽 상단에 audio visualizer, github link, 전체화면 버튼을 추가했다.
-    audio visualizer 클릭을 통해 음소거할 수 있다.
+![workspace_overlay](/content/projects/rain-pavilion/assets/77565f3c5bdf.webp)
+
+![overlay-2](/content/projects/rain-pavilion/assets/2d90ab742c4a.webp)
 
 4. Screen Page
-    <img src="/content/images/dock.gif" style="width:100%;">
-    맥북의 ui를 참고하여 만든 스크린 디자인이다. 하단 Dock을 통해 배경화면 변경, 폴더 내리기 등의 액션을 수행할 수 있다. <br>
 
-    <img src="/content/images/modal.gif" style="width:100%;">
-    폴더를 더블클릭할 경우 각 폴더에 맞는 내용의 modal이 열린다. modal은 움직이고 리사이징이 가능하도록 만들었으며, 해상도에 맞게 자동으로 반응한다.
+![dock](/content/projects/rain-pavilion/assets/9243e680f2cc.webp)
 
-    <img src="/content/images/dive.gif" style="width:100%;">
-    screen dive 버튼을 누르면 맥북 스크린이 전체화면으로 채워지고, 우측 상단 exit 버튼을 누르면 다시 3d scene으로 돌아온다.
+![modal](/content/projects/rain-pavilion/assets/27abe2edbd28.webp)
 
-## 느낀점
+![dive](/content/projects/rain-pavilion/assets/08979a3c6851.webp)
 
-웹사이트 성능에 대해 많은 고민을 해보는 시간이었다. 어떻게 성능을 측정해야하는지, 평가 기준은 무엇인지 등 신경써야 할 부분들이 많았다. 또한 병목이 되는 부분을 찾기 위해 브라우저 기능을 정말 잘 활용할 수 있어야 함을 느꼈다.
