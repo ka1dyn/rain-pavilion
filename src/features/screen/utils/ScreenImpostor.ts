@@ -416,6 +416,19 @@ export class ScreenImpostor {
     });
     ctx.restore();
 
+    // Dive 아이콘 (DiveIcon.tsx: right-5 bottom-8 w-40, 오른쪽 아래 기준 배율). 대체 그림은 dive 중에 쓰지 않으니 늘 dive 모양
+    ctx.save();
+    ctx.translate(w - 20, h - 32);
+    ctx.scale(FOLDER_SCALE, FOLDER_SCALE);
+    const dive = image(PUBLIC_IMAGES.DIVE, mark);
+    if (dive) ctx.drawImage(dive, -117.5, -105.5, 75, 75); // 아이콘 칸 92 안 가운데 (size-[75px])
+    ctx.restore();
+    ctx.fillStyle = "#fff";
+    ctx.font = `${18 * FOLDER_SCALE}px Pretendard, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("dive", w - 20 - 80 * FOLDER_SCALE, h - 32 - 4 * FOLDER_SCALE);
+
     // 열린 창: 그림 목록이 지금 상태와 맞으면 그대로, 아니면 틀만
     const modals = Object.values(useModalStore.getState().modals);
     const snap = this.snapshot;
