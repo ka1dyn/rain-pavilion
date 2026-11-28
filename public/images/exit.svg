@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="28 28 200 200">
+  <!-- 전체 화면 나가기: 네 모서리에서 가운데로 들어오는 화살표. dive.svg와 짝, 하늘색 대신 빨간 계열 (DiveIcon.tsx) -->
+  <g id="a" fill="#d93d3d">
+    <polygon points="112,112 112,36 36,112"/>
+    <line x1="28" y1="28" x2="84" y2="84" stroke="#d93d3d" stroke-width="26"/>
+  </g>
+  <use href="#a" transform="matrix(-1 0 0 1 256 0)"/>
+  <use href="#a" transform="matrix(1 0 0 -1 0 256)"/>
+  <use href="#a" transform="matrix(-1 0 0 -1 256 256)"/>
+</svg>

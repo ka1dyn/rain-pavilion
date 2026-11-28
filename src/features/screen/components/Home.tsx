@@ -1,13 +1,12 @@
-import { useAudio, useDive, useOverlay } from "@/shared/stores";
+import { useDive } from "@/shared/stores";
 import { useBgImageStore } from "../stores";
-import { useShallow } from "zustand/shallow";
 import ArrowDown from "../icons/arrow_down.svg?react";
 import Dock from "./Dock";
 import { useEffect, useState } from "react";
 import { cn } from "@/shared/utils";
 import Folder from "./Folder";
 import ModalContainer from "./ModalContainer";
-import { LogOut } from "lucide-react";
+import DiveIcon from "./DiveIcon";
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
 import useBlurredStrip from "../hooks/useBlurredStrip";
 import { useLab } from "@/features/lab/store";
@@ -17,15 +16,8 @@ const BAR_HEIGHT = 64; // 상단 바 높이 (h-16)
 const BAR_TINT = "color-mix(in oklab, var(--color-gray-500) 60%, transparent)"; // bg-gray-500/60
 
 export default function Home() {
-  const { audioPrev, setAudioActive } = useAudio(
-    useShallow((state) => ({
-      ...state,
-    })),
-  );
-  const setDive = useDive((state) => state.setDive);
   const path = useBgImageStore((state) => state.path);
   const [dockActive, setDockActive] = useState<boolean>(true);
-  const setActive = useOverlay((state) => state.setActive);
   const dive = useDive((state) => state.dive);
   // 3D 화면에서는 실제 backdrop-blur 대신 미리 흐려 둔 배경 조각을 상단 바에 깐다 (index.css의 .screen-noblur 참고)
   const realBlur = useLab((state) => state.screen.backdrop) || dive;
@@ -36,12 +28,6 @@ export default function Home() {
     blur: 40, // backdrop-blur-2xl
     opacity: 0.6, // 배경 이미지의 opacity-60 (검은 바탕 위)
   });
-
-  const exitClick = () => {
-    setActive(true);
-    setDive(false);
-    setAudioActive(audioPrev);
-  };
 
   const [time, setTime] = useState(new Date());
 
@@ -86,18 +72,9 @@ export default function Home() {
         }
       >
         <img src={PUBLIC_IMAGES.LOGO} className="h-full" />
+        {/* 11-28: exit은 오른쪽 아래 Dive 아이콘으로 옮겼다 (DiveIcon.tsx). 바에는 시간만 남긴다 */}
         {dive && (
-          <div className="text-md font-roboto flex h-fit gap-5 text-white">
-            <div
-              className="flex gap-2 items-center cursor-pointer -translate-y-0.5"
-              onClick={exitClick}
-            >
-              <LogOut className="size-5" />
-              <span className="-translate-y-px">exit</span>
-            </div>
-            <div className="w-px scale-60 bg-white"></div>
-            <div className="text-sm">{formatTime(time)}</div>
-          </div>
+          <div className="text-sm font-roboto text-white">{formatTime(time)}</div>
         )}
       </div>
 
@@ -114,6 +91,11 @@ export default function Home() {
           initModalX={200}
           initModalY={150}
         />
+      </div>
+
+      {/* Dive / exit: 폴더와 같은 배율로 오른쪽 아래 */}
+      <div className="absolute right-5 bottom-8 w-40 flex justify-center scale-[clamp(0.6,calc(100cqh/1080px),1.5)] origin-bottom-right z-5">
+        <DiveIcon />
       </div>
 
       <ModalContainer className="absolute top-0 left-0 w-full h-full z-10" />

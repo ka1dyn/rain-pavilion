@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="28 28 200 200">
+  <!-- 전체 화면: 가운데에서 네 모서리로 나가는 화살표. folder.png의 하늘색 한 가지 (DiveIcon.tsx) -->
+  <g id="a" fill="#5ab4e8">
+    <polygon points="28,28 108,28 28,108"/>
+    <line x1="112" y1="112" x2="56" y2="56" stroke="#5ab4e8" stroke-width="26"/>
+  </g>
+  <use href="#a" transform="matrix(-1 0 0 1 256 0)"/>
+  <use href="#a" transform="matrix(1 0 0 -1 0 256)"/>
+  <use href="#a" transform="matrix(-1 0 0 -1 256 256)"/>
+</svg>
