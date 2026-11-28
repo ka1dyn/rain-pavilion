@@ -1,0 +1,62 @@
+[
+  {
+    "id": "rain-pavilion",
+    "name": "rain-pavilion",
+    "description": "개인 개발 공간을 모티브로 한 Full 3D 인터랙티브 웹 포트폴리오",
+    "thumbnail": "/content/images/workspace_thumbnail.png",
+    "members": 1,
+    "icon": "umbrella",
+    "category": "web",
+    "repo": "https://github.com/ka1dyn/rain-pavilion",
+    "content": "/content/projects/rain-pavilion/README.md",
+    "source": {
+      "path": "README.md",
+      "ref": "main"
+    }
+  },
+  {
+    "id": "wiki",
+    "name": "wiki",
+    "description": "Obsidian 노트 기반 자동화 개발 블로그",
+    "thumbnail": "/content/images/dev_libary.jpg",
+    "members": 1,
+    "icon": "book",
+    "category": "web",
+    "repo": "https://github.com/ka1dyn/wiki",
+    "content": "/content/projects/wiki/README.md",
+    "source": {
+      "path": "README.md",
+      "ref": "main"
+    }
+  },
+  {
+    "id": "GenVideo",
+    "name": "GenVideo",
+    "description": "",
+    "thumbnail": "/content/projects/GenVideo/assets/80c405db8dc0.png",
+    "members": 1,
+    "icon": null,
+    "category": "ai",
+    "repo": "https://github.com/ka1dyn/GenVideo",
+    "content": "/content/projects/GenVideo/README.md",
+    "source": {
+      "path": "README.md",
+      "ref": "main"
+    }
+  },
+  {
+    "id": "2023fall_41class_team2",
+    "name": "2023fall_41class_team2",
+    "description": "입력된 Java code의 carbon footprint를 보여주는 웹사이트",
+    "thumbnail": "/content/images/ecode.png",
+    "members": 6,
+    "icon": "sprout",
+    "category": "web",
+    "repo": "https://github.com/ka1dyn/2023fall_41class_team2",
+    "content": "/content/projects/2023fall_41class_team2/README.md",
+    "source": {
+      "path": "README.md",
+      "ref": "main"
+    }
+  }
+]
