@@ -66,6 +66,7 @@ export interface SceneLab {
   homeFov: number; // 홈 카메라 세로 화각 (°). 좁을수록 멀리서 망원으로 찍은 것처럼 원근 왜곡이 줄어든다
   homeShiftY: number; // 가로 화면 홈의 세로 시야 이동 (화면 높이 비율, -면 장면이 아래로 내려가 하늘이 넓어진다)
   homeShiftYPortrait: number; // 세로 화면 홈의 세로 시야 이동 (같은 단위)
+  homeParallax: number; // 홈 화면에서 마우스를 따라 카메라가 움직이는 세기 (1 = 좌우 5cm·위아래 2.5cm, 0이면 끔)
   moonAz: number; // 달 방위 (°)
   moonEl: number; // 달 고도 (°)
   skyRotation: number; // 하늘 전체(달·은하수·별) 방위 회전 (°). 서로 간격은 그대로 두고 함께 돌린다
@@ -284,6 +285,7 @@ export const useLab = create<LabState>(() => ({
     // 세로 화면: 위에 제목, 가운데 책상, 아래 설명·버튼. 화각이 넓어져(책상 폭 맞춤) 보이는 천장·펜던트를
     //   화면 밖으로 밀어내도록 장면을 올린다. 예전(11-23, 글이 아래에 있을 때) +0.27
     homeShiftYPortrait: 0.12,
+    homeParallax: 2.5, // 11-28: 1 -> 2.5 (움직임이 더 보이게)
     // 11-26: 망원경 경통 축에 맞췄다 (예전 -143, 18.5). 경통은 월드 방위 4.8°, 고도 26° (Blender에서 단면 중심으로 잰 값)
     //   달 실제 방위 = moonAz + skyRotation(120) = 4.8°. 망원경 방향을 바꾸면 같이 고친다 (params.TELESCOPE)
     moonAz: -115.2,
