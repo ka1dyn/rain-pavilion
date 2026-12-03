@@ -1,5 +1,5 @@
 export const PUBLIC_IMAGES = {
-  LOGO: "/images/ka1dyn_logo.png",
+  LOGO: "/images/ka1dyn_logo.webp",
   DOG: "/images/happy_dog.webp",
   BIKE: "/images/bike_rain.webp",
   CITY: "/images/city_rain.webp",
