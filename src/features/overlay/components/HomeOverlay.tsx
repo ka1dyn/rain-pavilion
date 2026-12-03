@@ -31,6 +31,22 @@ const TITLE_FONTS = {
   },
 };
 
+// 글자를 한 자씩 나눠 굴리는 글씨 (.home-cta-char). 보이는 글자는 장식이라 읽기는 버튼의 aria-label로 한다
+function RollText({ text }: { text: string }) {
+  return (
+    <span className="home-cta-roll" aria-hidden>
+      {[...text].map((ch, i) => {
+        const c = ch === " " ? "\u00a0" : ch;
+        return (
+          <span key={i} className="home-cta-char" data-ch={c} style={{ "--c": i } as React.CSSProperties}>
+            {c}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 // 등장 순서 (--i)
 const order = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
@@ -176,12 +192,14 @@ export default function HomeOverlay({
             className="home-reveal flex flex-col items-center gap-5 sm:flex-row sm:gap-8"
             style={order(5)}
           >
+            {/* 11-28: 호버하면 배경(::before)·글자 색이 뒤집히고, 글자가 한 자씩 위로 굴러 같은 글자로 바뀐다 (index.css의 .home-cta) */}
             <button
-              className="pointer-events-auto cursor-pointer rounded-full bg-[#f2f0ec] px-7 py-3.5 text-[15px] font-medium text-[#111] transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-white"
+              className="home-cta pointer-events-auto cursor-pointer rounded-full border border-[#f2f0ec] bg-[#f2f0ec] px-7 py-3.5 text-[15px] font-medium text-[#111] hover:text-[#f2f0ec] focus-visible:text-[#f2f0ec]"
               onClick={leave(onProjects)}
+              aria-label={HOME_COPY.primary}
               {...hover()}
             >
-              {HOME_COPY.primary} <span aria-hidden>↘</span>
+              <RollText text={HOME_COPY.primary} />
             </button>
             <button
               className="home-link pointer-events-auto cursor-pointer text-[15px] text-[#d4d4d4] hover:text-white"
