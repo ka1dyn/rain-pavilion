@@ -178,7 +178,68 @@ body {
   transform-origin: left;
 }
 
+/* 홈 "View projects" 버튼 (HomeOverlay.tsx). 11-28: 위로 뜨던 호버·빛 테두리 대신
+   배경·글자 색이 뒤집히고, 글자가 한 자씩 위로 굴러 아래에서 같은 글자가 올라온다. 버튼 자리는 그대로다 */
+/* 깜빡임 방지 (12-03): 배경색(background-color)을 transition하면 전환 내내 버튼을 다시 칠·래스터하고,
+   글자 transform 애니메이션이 끝나는 순간과 겹치면 한 프레임이 늦게 그려져 배경이 가끔 깜빡였다.
+   어두운 배경은 ::before에 한 번만 칠해 두고 opacity만 바꾼다 (합성기가 처리해서 다시 칠하지 않는다).
+   버튼 자체는 움직이지 않으니 버튼에는 will-change를 두지 않는다 */
+.home-cta {
+  position: relative;
+  isolation: isolate;
+  transition: color 0.45s var(--home-ease, ease);
+}
+.home-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #0b0d12;
+  opacity: 0;
+  transition: opacity 0.45s var(--home-ease, ease);
+}
+/* :hover는 Tailwind v4의 hover:(글자색)처럼 마우스가 있는 기기에서만 건다.
+   터치에서 hover가 남아 배경만 어두워지고 글자는 검은 채로 남는 일을 막는다 */
+.home-cta:focus-visible::before {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .home-cta:hover::before {
+    opacity: 1;
+  }
+}
+.home-cta-roll {
+  display: inline-flex;
+  overflow: hidden;
+  height: 1.25em;
+  line-height: 1.25em;
+  vertical-align: top;
+}
+.home-cta-char {
+  position: relative;
+  display: inline-block;
+  will-change: transform;
+  transition: transform 0.2s cubic-bezier(0.7, 0, 0.2, 1);
+  transition-delay: calc(var(--c, 0) * 15ms);
+}
+.home-cta-char::after {
+  content: attr(data-ch);
+  position: absolute;
+  left: 0;
+  top: 100%;
+}
+.home-cta:is(:hover, :focus-visible) .home-cta-char {
+  transform: translateY(-100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .home-cta-char {
+    transition: none;
+  }
+  .home-cta:is(:hover, :focus-visible) .home-cta-char {
+    transform: none;
+  }
   .intro-ripple {
     animation-duration: 0.4s;
   }
