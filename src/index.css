@@ -187,7 +187,13 @@ body {
 .home-cta {
   position: relative;
   isolation: isolate;
-  transition: color 0.45s var(--home-ease, ease);
+  transition:
+    color 0.45s var(--home-ease, ease),
+    transform 0.15s var(--home-ease, ease);
+}
+/* 누르는 동안 살짝 눌린다. 터치에는 호버가 없어서 이게 탭 반응이다 (손을 떼면 바로 돌아와 굳지 않는다) */
+.home-cta:active {
+  transform: scale(0.97);
 }
 .home-cta::before {
   content: "";
@@ -229,8 +235,15 @@ body {
   left: 0;
   top: 100%;
 }
-.home-cta:is(:hover, :focus-visible) .home-cta-char {
+/* 글자 굴림도 배경처럼 :hover는 마우스가 있는 기기에서만. 터치에서는 탭하면 :hover가 남아(sticky hover)
+   글자만 넘어간 채 굳는다. 키보드 포커스(:focus-visible)는 기기와 상관없이 건다 */
+.home-cta:focus-visible .home-cta-char {
   transform: translateY(-100%);
+}
+@media (hover: hover) {
+  .home-cta:hover .home-cta-char {
+    transform: translateY(-100%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -238,6 +251,9 @@ body {
     transition: none;
   }
   .home-cta:is(:hover, :focus-visible) .home-cta-char {
+    transform: none;
+  }
+  .home-cta:active {
     transform: none;
   }
   .intro-ripple {
