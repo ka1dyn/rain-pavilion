@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
 import { useLab } from "@/features/lab/store";
 import { PROJECTS } from "@/features/screen/projects";
+import { prepareImpostorImages } from "@/features/screen/utils/ScreenImpostor";
 import { TITLE_TEXTURE } from "./constants";
 
 // 인트로 로딩 동안 미리 받아 두는 이미지·글꼴. 3D 모델·텍스처·소리는 three의 로딩 매니저(useProgress)가 따로 센다.
@@ -29,7 +30,7 @@ const FONTS = [
 
 export const useIntroAssets = create(() => ({
   done: 0,
-  total: IMAGES.length + FONTS.length,
+  total: IMAGES.length + FONTS.length + 1, // + 맥북 화면 대체 그림의 비트맵 준비
 }));
 
 // 디코딩한 이미지를 잡아 둬서 브라우저가 버리지 않게 한다
@@ -57,4 +58,6 @@ export function startIntroAssets() {
   const tick = () => useIntroAssets.setState((s) => ({ done: s.done + 1 }));
   for (const src of IMAGES) loadImage(src).finally(tick);
   for (const font of FONTS) document.fonts.load(font).catch(() => {}).finally(tick);
+  // 맥북 화면 대체 그림(ScreenImpostor)이 캔버스에 그릴 비트맵. Enter 직후 첫 프레임에서 배경을 디코딩하느라 끊기지 않게 한다
+  prepareImpostorImages().catch(() => {}).finally(tick);
 }

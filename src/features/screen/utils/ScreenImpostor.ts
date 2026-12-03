@@ -79,17 +79,85 @@ interface Snapshot {
   modals: ModalSnapshot[];
 }
 
-const images = new Map<string, HTMLImageElement>();
-function image(src: string, onLoad: () => void) {
-  let img = images.get(src);
-  if (!img) {
-    img = new Image();
+// 캔버스에 그리는 그림은 미리 디코딩한 비트맵(ImageBitmap)으로 둔다 (12-03).
+// <img>를 그대로 drawImage하면 브라우저가 디코딩을 미뤄 두었다가 처음 그리는 순간 메인 스레드에서 푼다.
+// 배경(3840px)은 그 디코딩·래스터가 CPU 4배 감속에서 약 230ms라, Enter 직후 첫 프레임이 끊겼다 (Playwright trace).
+// createImageBitmap은 메인 스레드 밖에서 디코딩하고, 텍스처(W×H)보다 큰 그림은 이때 줄여 둔다 (메모리도 작다).
+// 지원하지 않거나 실패하면(SVG 등) <img>를 그대로 쓴다.
+type Drawable = ImageBitmap | HTMLImageElement;
+interface Entry {
+  ready: Drawable | null;
+  promise: Promise<void>;
+  waiting: Set<() => void>;
+}
+const images = new Map<string, Entry>();
+
+async function toBitmap(img: HTMLImageElement): Promise<Drawable> {
+  if (typeof createImageBitmap !== "function") return img;
+  const { naturalWidth: nw, naturalHeight: nh } = img;
+  // 캔버스 전체를 덮어도(cover) 1:1 이상이 되는 크기까지만 줄인다
+  const k = Math.min(1, Math.max(W / nw, H / nh));
+  try {
+    if (k < 1)
+      return await createImageBitmap(img, {
+        resizeWidth: Math.round(nw * k),
+        resizeHeight: Math.round(nh * k),
+        resizeQuality: "high",
+      });
+    return await createImageBitmap(img);
+  } catch {
+    try {
+      return await createImageBitmap(img); // 크기 옵션을 모르는 브라우저
+    } catch {
+      return img;
+    }
+  }
+}
+
+function entry(src: string) {
+  let e = images.get(src);
+  if (!e) {
+    const img = new Image();
     img.decoding = "async";
     img.src = src;
-    images.set(src, img);
+    const created: Entry = { ready: null, promise: Promise.resolve(), waiting: new Set() };
+    created.promise = img
+      .decode()
+      .then(() => toBitmap(img))
+      .catch(() => (img.complete && img.naturalWidth > 0 ? img : null))
+      .then((d) => {
+        created.ready = d;
+        for (const cb of created.waiting) cb();
+        created.waiting.clear();
+      });
+    images.set(src, created);
+    e = created;
   }
-  if (!img.complete) img.addEventListener("load", onLoad, { once: true });
-  return img.complete && img.naturalWidth > 0 ? img : null;
+  return e;
+}
+
+function image(src: string, onLoad: () => void) {
+  const e = entry(src);
+  if (!e.ready) e.waiting.add(onLoad);
+  return e.ready;
+}
+
+const sizeOf = (d: Drawable) =>
+  d instanceof HTMLImageElement ? [d.naturalWidth, d.naturalHeight] : [d.width, d.height];
+
+/** 인트로 로딩에서 부른다: 처음 보이는 대체 그림의 그림들(지금 배경, 로고, 폴더, dive, 독 썸네일)을 비트맵으로 준비한다 */
+export function prepareImpostorImages() {
+  return Promise.all(
+    [
+      useBgImageStore.getState().path,
+      PUBLIC_IMAGES.LOGO,
+      PUBLIC_IMAGES.FOLDER,
+      PUBLIC_IMAGES.DIVE,
+      PUBLIC_IMAGES.DOG_THUMBNAIL,
+      PUBLIC_IMAGES.BIKE_THUMBNAIL,
+      PUBLIC_IMAGES.CITY_THUMBNAIL,
+    ].map((src) => entry(src).promise),
+  ).then(() => {});
 }
 
 function roundRect(
@@ -107,19 +175,20 @@ function roundRect(
 // object-fit: cover
 function drawCover(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: Drawable,
   x: number,
   y: number,
   w: number,
   h: number,
 ) {
-  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const [iw, ih] = sizeOf(img);
+  const scale = Math.max(w / iw, h / ih);
   const sw = w / scale;
   const sh = h / scale;
   ctx.drawImage(
     img,
-    (img.naturalWidth - sw) / 2,
-    (img.naturalHeight - sh) / 2,
+    (iw - sw) / 2,
+    (ih - sh) / 2,
     sw,
     sh,
     x,
@@ -393,7 +462,7 @@ export class ScreenImpostor {
         logo,
         16,
         0,
-        (TOP_BAR * logo.naturalWidth) / logo.naturalHeight,
+        (TOP_BAR * sizeOf(logo)[0]) / sizeOf(logo)[1],
         TOP_BAR,
       );
 
@@ -405,7 +474,8 @@ export class ScreenImpostor {
     ["about_me", "projects"].forEach((name, i) => {
       const top = i * 134; // 아이콘 칸 92 + 이름 + 간격 20
       if (folder) {
-        const fh = (80 * folder.naturalHeight) / folder.naturalWidth;
+        const [fw, fhh] = sizeOf(folder);
+        const fh = (80 * fhh) / fw;
         ctx.drawImage(folder, -120, top + (92 - fh) / 2, 80, fh);
       }
       ctx.fillStyle = "#fff";
