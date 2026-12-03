@@ -141,7 +141,7 @@ TERRAIN_Y = -0.03
 TERRAIN_ROT = math.radians(50)
 DISP_SCALE = 0.35
 DISP_BIAS = -0.12
-DISP_PATH = os.path.join(PUBLIC, "textures/aerial_rocks_01_1k/aerial_rocks_01_disp_1k.png")
+DISP_PATH = os.path.join(ART, "terrain/aerial_rocks_01_1k/aerial_rocks_01_disp_1k.png")  # 원본(16bit). 앱은 8bit로 줄인 public/textures/ground/aerial_rocks_disp.png를 쓴다
 
 
 def terrain_layout(size=GROUND_SIZE):

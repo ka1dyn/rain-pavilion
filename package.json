@@ -12,7 +12,8 @@
     "models:optimize": "node scripts/optimize-models.mjs",
     "textures:build": "node scripts/build-textures.mjs",
     "lightmaps:build": "node scripts/build-lightmaps.mjs",
-    "projects:fetch": "node scripts/fetch-projects.mjs"
+    "projects:fetch": "node scripts/fetch-projects.mjs",
+    "textures:ground": "node scripts/build-ground-textures.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slider": "^1.3.6",

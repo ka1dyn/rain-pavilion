@@ -28,8 +28,8 @@ export function terrainLayout(size: number) {
 export type TerrainLayout = ReturnType<typeof terrainLayout>;
 
 // 같은 URL을 써야 useTexture 캐시를 공유해 텍스처를 두 번 올리지 않는다.
-export const DISP_URL =
-  "textures/aerial_rocks_01_1k/aerial_rocks_01_disp_1k.png";
+// 변위맵만 PNG다. 잔디·반딧불이가 CPU에서 픽셀을 읽기 때문 (나머지 지형 텍스처는 KTX2, scripts/build-ground-textures.mjs)
+export const DISP_URL = "textures/ground/aerial_rocks_disp.png";
 export const ALPHA_URL = "textures/alpha.jpg";
 
 // 월드 xz → 지형 평면 UV. 그룹이 y축으로 50° 돌고, 평면이 x축으로 -90° 누워 있다.
