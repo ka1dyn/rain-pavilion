@@ -33,3 +33,6 @@ art/rain-pavilion*.blend
 art/review/
 art/import/
 art/models/
+
+# 웹용으로 다시 인코딩하기 전 소리 원본 (public/audio는 128kbps로 줄인 것)
+art/audio/
