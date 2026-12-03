@@ -1,11 +1,12 @@
 import { useTexture } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { use, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { degToRad } from "three/src/math/MathUtils.js";
 import { useLab } from "@/features/lab/store";
 import { REFLECT_LAYER } from "../constants";
-import { terrainLayout } from "../terrain";
+import { loadKTX2 } from "../models/useSceneGLTF";
+import { ALPHA_URL, DISP_URL, terrainLayout } from "../terrain";
 import { patchPuddle } from "../water/puddle";
 import {
   GroundBaker,
@@ -24,6 +25,22 @@ const EDGE_COLOR = new THREE.Color().setRGB(
   THREE.LinearSRGBColorSpace,
 );
 
+const GROUND_TEX = {
+  diff: "/textures/ground/aerial_rocks_diff.ktx2",
+  rough: "/textures/ground/aerial_rocks_rough.ktx2",
+  nor: "/textures/ground/aerial_rocks_nor.ktx2",
+  ao: "/textures/ground/aerial_rocks_ao.ktx2",
+};
+
+// 네 장을 한꺼번에 받는다 (use()를 따로 부르면 한 장씩 차례로 받는다)
+let groundTextures: Promise<THREE.Texture[]> | null = null;
+function loadGroundTextures(gl: THREE.WebGLRenderer) {
+  groundTextures ??= Promise.all(
+    [GROUND_TEX.diff, GROUND_TEX.rough, GROUND_TEX.nor, GROUND_TEX.ao].map((url) => loadKTX2(gl, url)),
+  );
+  return groundTextures;
+}
+
 // size: 한 변 길이(m). 기준은 15. 넓혀도 질감 밀도와 격자 간격은 terrainLayout이 유지한다.
 // opaque: 반투명 대신 불투명으로 그린다 (밤 씬).
 //   반투명 재질은 불투명 물체가 다 그려진 뒤에 섞이므로, 지형 뒤에 가려진 하늘 픽셀까지 전부 계산된다.
@@ -31,15 +48,12 @@ const EDGE_COLOR = new THREE.Color().setRGB(
 //   그 색으로 직접 섞으면 결과는 같고 지형이 뒤의 픽셀을 가려 준다.
 export function GroundBase({ size = 15, opaque = false, ...props }: any) {
   const { segments, repeat } = terrainLayout(size);
-  const maps = useTexture([
-    "textures/aerial_rocks_01_1k/aerial_rocks_01_diff_1k.jpg",
-    "textures/aerial_rocks_01_1k/aerial_rocks_01_rough_1k.png",
-    "textures/aerial_rocks_01_1k/aerial_rocks_01_nor_gl_1k.png",
-    "textures/aerial_rocks_01_1k/aerial_rocks_01_disp_1k.png",
-    "textures/aerial_rocks_01_1k/aerial_rocks_01_ao_1k.png",
-  ]);
-
-  const [alphaMap] = useTexture(["textures/alpha.jpg"]);
+  // maps: [색, 거칠기, 노멀, 변위, AO]. 변위맵만 PNG이고(terrain.ts와 같은 URL이라 텍스처를 공유한다) 나머지는 KTX2다.
+  // KTX2는 GPU에서 압축된 채로 쓰여 받는 양·VRAM이 작다. 위아래를 뒤집어 담아 두어 PNG 변위맵과 무늬가 맞는다 (scripts/build-ground-textures.mjs)
+  const gl = useThree((s) => s.gl);
+  const [diff, rough, nor, ao] = use(loadGroundTextures(gl));
+  const [disp, alphaMap] = useTexture([DISP_URL, ALPHA_URL]);
+  const maps = useMemo(() => [diff, rough, nor, disp, ao], [diff, rough, nor, disp, ao]);
 
   useEffect(() => {
     // maps[0].colorSpace = THREE.SRGBColorSpace;

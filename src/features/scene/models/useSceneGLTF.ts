@@ -16,6 +16,17 @@ export function ktx2Loader(gl: THREE.WebGLRenderer) {
   return ktx2;
 }
 
+// KTX2 텍스처 한 장. 같은 URL은 한 번만 읽는다 (Suspense에서 use()로 기다린다). three 로딩 매니저를 거치므로 인트로 진행 바에 잡힌다
+const ktx2Textures = new Map<string, Promise<THREE.Texture>>();
+export function loadKTX2(gl: THREE.WebGLRenderer, url: string) {
+  let p = ktx2Textures.get(url);
+  if (!p) {
+    p = ktx2Loader(gl).loadAsync(url);
+    ktx2Textures.set(url, p);
+  }
+  return p;
+}
+
 export function useSceneGLTF(url: string) {
   const gl = useThree((s) => s.gl);
   const gltf = useGLTF(url, false, true, (loader) => loader.setKTX2Loader(ktx2Loader(gl)));
