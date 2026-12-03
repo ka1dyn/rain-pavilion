@@ -246,7 +246,38 @@ body {
   }
 }
 
+/* 휴대폰 앱 시트 안의 마크다운 (MobileApp.tsx). README·about_me는 2560px 맥북 화면 기준 인라인 스타일을 쓴다
+   (about_me: 480px 사진 칸 + gap 60px의 가로 flex). 인라인 스타일은 클래스로 못 이기므로 여기서만 !important로 덮는다.
+   - 줄바꿈하지 않는 가로 flex는 세로로 쌓는다 (배지처럼 flex-wrap이 있는 줄은 그대로 둔다)
+   - 고정 폭은 화면 폭을 넘지 않게, 긴 링크·단어는 줄을 바꾼다 */
+.md-compact [style*="display: flex"]:not([style*="wrap"]) {
+  flex-direction: column !important;
+  gap: 16px !important;
+}
+.md-compact [style*="width"] {
+  max-width: 100% !important;
+}
+.md-compact {
+  overflow-wrap: anywhere;
+}
+
+/* 휴대폰 홈 화면에서 연 앱 시트 (screen/components/mobile/MobileApp.tsx): 아래에서 올라온다. transform만 써서 다시 칠하지 않는다 */
+.mobile-sheet {
+  animation: mobileSheetIn 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes mobileSheetIn {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .mobile-sheet {
+    animation: none;
+  }
   .home-cta-char {
     transition: none;
   }

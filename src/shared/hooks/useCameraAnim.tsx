@@ -7,6 +7,8 @@ import { overviewFov } from "../utils/cameraFit";
 import { homeShift, homeShiftY, viewShift } from "../utils/viewShift";
 import { useLab } from "@/features/lab/store";
 import { homeMotion } from "../utils/homeMotion";
+import { isCompact } from "./useCompact";
+import { enterDive } from "@/features/screen/dive";
 
 // 전체 장면(overview) 카메라 자세. 실험실 "카메라" 값(정자 중심 방위·높이·거리·좌우 패닝)으로 정한다.
 // 기본값 (11-23): 방위 51°, 높이 1.25m, 조작 범위 상한과 같은 10m, 좌우 패닝 -0.35m.
@@ -267,7 +269,10 @@ export default function useCameraAnim() {
       onComplete: () => {
         const s = useOverlay.getState();
         s.setLowDpr(true);
-        s.setActive(true);
+        // 12-03: 휴대폰(좁은 화면)에서는 맥북 화면이 너무 작게 보여 아이콘을 누를 수 없으므로 도착하면 바로 dive한다.
+        // 휴대폰 홈 화면(screen/components/mobile)의 exit은 이 화면 모드가 아니라 들어오기 전 화면으로 돌아간다
+        if (isCompact()) enterDive();
+        else s.setActive(true);
       },
     });
   }, []);
