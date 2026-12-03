@@ -2,7 +2,7 @@ import { useDive } from "@/shared/stores";
 import { useBgImageStore } from "../stores";
 import ArrowDown from "../icons/arrow_down.svg?react";
 import Dock from "./Dock";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/shared/utils";
 import Folder from "./Folder";
 import ModalContainer from "./ModalContainer";
@@ -11,6 +11,9 @@ import { PUBLIC_IMAGES } from "@/shared/constants/images";
 import useBlurredStrip from "../hooks/useBlurredStrip";
 import { useLab } from "@/features/lab/store";
 import { SCREEN_PX } from "../constants";
+import useCompact from "@/shared/hooks/useCompact";
+import MobileHome from "./mobile/MobileHome";
+import { formatClock, useClock } from "../clock";
 
 const BAR_HEIGHT = 64; // 상단 바 높이 (h-16)
 const BAR_TINT = "color-mix(in oklab, var(--color-gray-500) 60%, transparent)"; // bg-gray-500/60
@@ -29,24 +32,11 @@ export default function Home() {
     opacity: 0.6, // 배경 이미지의 opacity-60 (검은 바탕 위)
   });
 
-  const [time, setTime] = useState(new Date());
+  const time = useClock();
+  const compact = useCompact();
 
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const formatTime = (date: Date) => {
-    const dayList = ["일", "월", "화", "수", "목", "금", "토"];
-    const month = date.getMonth() + 1;
-    const day = date.getDate();
-    const week = dayList[date.getDay()];
-    const ampm = date.getHours() >= 12 ? "오후" : "오전";
-    const hours = date.getHours() % 12 || 12;
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-
-    return `${month}월 ${day}일 (${week}) ${ampm} ${hours}:${minutes}`;
-  };
+  // 12-03: 휴대폰(좁은 화면)에서 dive하면 데스크톱 창 대신 휴대폰 홈 화면처럼 보여 준다
+  if (dive && compact) return <MobileHome />;
 
   return (
     // <div className="w-full h-full relative bg-[url(/images/man_rain_crop.jpg)] bg-position-[50%_80%] bg-no-repeat bg-cover opacity-50">
@@ -74,7 +64,7 @@ export default function Home() {
         <img src={PUBLIC_IMAGES.LOGO} className="h-full" />
         {/* 11-28: exit은 오른쪽 아래 Dive 아이콘으로 옮겼다 (DiveIcon.tsx). 바에는 시간만 남긴다 */}
         {dive && (
-          <div className="text-sm font-roboto text-white">{formatTime(time)}</div>
+          <div className="text-sm font-roboto text-white">{formatClock(time)}</div>
         )}
       </div>
 

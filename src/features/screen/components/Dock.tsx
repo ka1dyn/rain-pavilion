@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import ModalDockItem from "./ModalDockItem";
 import React from "react";
 import { useShallow } from "zustand/shallow";
-import { PUBLIC_IMAGES } from "@/shared/constants/images";
+import { WALLPAPERS } from "../wallpapers";
 
 export default function Dock({ className }: { className?: string }) {
   const thumnailRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -17,20 +17,7 @@ export default function Dock({ className }: { className?: string }) {
   const modals = useModalStore((state) => state.modals);
 
   useLayoutEffect(() => {
-    let type = 0;
-
-    switch (path) {
-      case PUBLIC_IMAGES.DOG:
-        type = 0;
-        break;
-      case PUBLIC_IMAGES.BIKE:
-        type = 1;
-        break;
-      case PUBLIC_IMAGES.CITY:
-        type = 2;
-        break;
-    }
-
+    const type = WALLPAPERS.findIndex((w) => w.image === path);
     const curThumnail = thumnailRefs.current[type];
     if (!curThumnail) return;
 
@@ -47,36 +34,19 @@ export default function Dock({ className }: { className?: string }) {
       )}
     >
       <div className="h-full flex gap-6 justify-center items-center -translate-y-1">
-        <div
-          ref={(node) => {
-            thumnailRefs.current[0] = node;
-          }}
-          className="relative cursor-pointer size-16 rounded-xl bg-center bg-no-repeat bg-cover hover:shadow-lg/50 shadow-white"
-          style={{
-            backgroundImage: `url(${PUBLIC_IMAGES.DOG_THUMBNAIL})`,
-          }}
-          onClick={() => changeBackground(PUBLIC_IMAGES.DOG)}
-        ></div>
-        <div
-          ref={(node) => {
-            thumnailRefs.current[1] = node;
-          }}
-          className="relative cursor-pointer size-16 rounded-xl bg-center bg-no-repeat bg-cover hover:shadow-lg/50 shadow-white"
-          onClick={() => changeBackground(PUBLIC_IMAGES.BIKE)}
-          style={{
-            backgroundImage: `url(${PUBLIC_IMAGES.BIKE_THUMBNAIL})`,
-          }}
-        ></div>
-        <div
-          ref={(node) => {
-            thumnailRefs.current[2] = node;
-          }}
-          className="relative cursor-pointer size-16 rounded-xl bg-center bg-no-repeat bg-cover hover:shadow-lg/50 shadow-white"
-          onClick={() => changeBackground(PUBLIC_IMAGES.CITY)}
-          style={{
-            backgroundImage: `url(${PUBLIC_IMAGES.CITY_THUMBNAIL})`,
-          }}
-        ></div>
+        {WALLPAPERS.map((w, i) => (
+          <div
+            key={w.id}
+            ref={(node) => {
+              thumnailRefs.current[i] = node;
+            }}
+            className="relative cursor-pointer size-16 rounded-xl bg-center bg-no-repeat bg-cover hover:shadow-lg/50 shadow-white"
+            style={{
+              backgroundImage: `url(${w.thumbnail})`,
+            }}
+            onClick={() => changeBackground(w.image)}
+          ></div>
+        ))}
         <div
           className={`absolute bottom-0 left-8 size-1.25 rounded-full bg-white transition-all duration-400 ease-in-out`}
           style={{

@@ -1,5 +1,6 @@
 import { PUBLIC_IMAGES } from "@/shared/constants/images";
-import { useAudio, useDive, useOverlay } from "@/shared/stores";
+import { useDive } from "@/shared/stores";
+import { enterDive, exitDive } from "../dive";
 
 // 11-28: 맥북 화면 오른쪽 아래의 Dive 아이콘. 폴더(folder.png)와 같은 하늘색 전체 화면 화살표이고, 한 번 누르면 된다.
 // 예전에는 dive in이 화면 모드 오버레이 왼쪽 위에 있어 맥북 화면에 가려졌고, 나가는 exit은 상단 바에 작게 있어 잘 안 보였다.
@@ -7,21 +8,7 @@ import { useAudio, useDive, useOverlay } from "@/shared/stores";
 export default function DiveIcon() {
   const dive = useDive((s) => s.dive);
 
-  const toggle = () => {
-    const audio = useAudio.getState();
-    const overlay = useOverlay.getState();
-    const { setDive } = useDive.getState();
-    if (dive) {
-      overlay.setActive(true);
-      setDive(false);
-      audio.setAudioActive(audio.audioPrev);
-    } else {
-      overlay.setActive(false);
-      setDive(true);
-      audio.setAudioPrev(audio.audioActive);
-      audio.setAudioActive(false);
-    }
-  };
+  const toggle = () => (dive ? exitDive() : enterDive());
 
   const label = dive ? "exit" : "dive";
 
