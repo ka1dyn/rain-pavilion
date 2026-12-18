@@ -31,6 +31,14 @@ interface TimerExt {
   GPU_DISJOINT_EXT: number;
 }
 
+// 최근 값의 최소~최대 (같으면 하나만)
+const range = (xs: number[]) => {
+  if (!xs.length) return "–";
+  const lo = Math.min(...xs);
+  const hi = Math.max(...xs);
+  return lo === hi ? lo.toLocaleString() : `${lo.toLocaleString()} ~ ${hi.toLocaleString()}`;
+};
+
 const median = (xs: number[]) => {
   if (!xs.length) return NaN;
   const s = [...xs].sort((a, b) => a - b);
@@ -81,7 +89,9 @@ export default function LabProbe({ gpuTimer = true }: { gpuTimer?: boolean }) {
     let lastStart = 0;
     let frameStart = 0;
     let renderStart = 0; // 이 프레임에서 renderer.render가 처음 시작된 시각
-    let info = { calls: 0, triangles: 0 };
+    // 프레임마다 그린 양 (최근 1초). 물웅덩이 반사 패스는 2~4프레임마다 한 번 장면을 더 그려서
+    // 그 프레임만 삼각형이 약 13만 개 많다. 한 프레임 값만 보이면 켜고 끌 때 비교가 헷갈리므로 최소~최대를 보인다
+    let drawn: { t: number; calls: number; triangles: number }[] = [];
 
     // renderer.render가 시작되는 시점을 표시한다. CPU 시간을 useFrame 구간과 렌더 제출 구간으로 나누기 위함.
     // three는 render() 초반에 scene.onBeforeRender를 부른다.
@@ -152,10 +162,11 @@ export default function LabProbe({ gpuTimer = true }: { gpuTimer?: boolean }) {
         last.cpu = end - frameStart;
         if (renderStart) last.render = end - renderStart;
       }
-      info = {
+      drawn.push({
+        t: performance.now(),
         calls: gl.info.render.calls,
         triangles: gl.info.render.triangles,
-      };
+      });
     });
 
     // ---- 전력 브리지 (터미널의 powermetrics 값을 SSE로 받음) ----
@@ -213,6 +224,7 @@ export default function LabProbe({ gpuTimer = true }: { gpuTimer?: boolean }) {
       const nowPerf = performance.now();
       samples = samples.filter((s) => s.t >= nowPerf - GATE_MS);
       gpu = gpu.filter((s) => s.t >= nowPerf - WINDOW_MS);
+      drawn = drawn.filter((s) => s.t >= nowPerf - WINDOW_MS);
       const recent = samples.filter((s) => s.t >= nowPerf - WINDOW_MS);
 
       const intervals = recent.map((s) => s.interval);
@@ -349,8 +361,9 @@ export default function LabProbe({ gpuTimer = true }: { gpuTimer?: boolean }) {
           : "",
         head("원인 지표"),
         `해상도      ${canvas.width}×${canvas.height}  DPR ${f(gl.getPixelRatio(), 2)}  ${f(mp)} MP`,
-        `드로우콜    ${info.calls}`,
-        `삼각형      ${info.triangles.toLocaleString()}`,
+        `드로우콜    ${range(drawn.map((d) => d.calls))}`,
+        `삼각형      ${range(drawn.map((d) => d.triangles))}` +
+          dim(drawn.length && Math.min(...drawn.map((d) => d.triangles)) !== Math.max(...drawn.map((d) => d.triangles)) ? "  (큰 값: 반사 그린 프레임)" : ""),
         `프로그램    ${gl.info.programs?.length ?? "–"}`,
         `텍스처      ${gl.info.memory.textures}`,
         `지오메트리  ${gl.info.memory.geometries}`,
