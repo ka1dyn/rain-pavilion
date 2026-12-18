@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { LAYOUT } from "@/features/scene/models/layout";
+import { IS_MOBILE } from "@/shared/utils/device";
 
 // `?lab`이 붙었을 때만 실험실 패널과 HUD를 켠다. 없으면 실제 사이트와 똑같이 동작한다.
 export const IS_LAB = new URLSearchParams(window.location.search).has("lab");
@@ -41,6 +42,7 @@ export interface SceneLab {
   grassSegments: number; // 잎 하나의 세로 분할 수 (삼각형 = 2 × 분할). 2면 꺾인 막대처럼 휜다
   grassChunks: boolean; // 잔디를 구역으로 나눠 화면 밖 구역을 건너뛴다 (끄면 예전처럼 전체를 한 번에)
   grassLod: boolean; // 먼 구역은 잎 분할을 3단·2단으로 줄인다 (구역 나누기를 켰을 때만)
+  grassThin: boolean; // 먼 구역은 잎의 일부만 그리고 폭을 넓힌다 (구역 나누기를 켰을 때만. 모바일 기본)
   // 모바일 진단(lab/diagnose.ts) 전용. 패널에는 없다.
   //   noPixels: 잎 폭을 0으로 만들어 정점 계산은 그대로 하고 픽셀은 하나도 그리지 않는다 (정점 비용만 남는다)
   //   flat: 픽셀 셰이더를 단색 한 줄로 바꾼다 (픽셀 수는 그대로, 셰이더 계산만 없앤다)
@@ -254,11 +256,13 @@ export const useLab = create<LabState>(() => ({
   },
   scene: {
     grass: true,
-    grassCount: 100000,
+    // 12-19: 모바일(shared/utils/device.ts)은 절반. iPhone 진단에서 잔디 비용이 보이는 잎 수에 비례했다
+    grassCount: IS_MOBILE ? 50000 : 100000,
     groundSize: 17,
     grassSegments: 6,
     grassChunks: true, // 12-19 모바일 최적화
     grassLod: true,
+    grassThin: IS_MOBILE,
     grassDiag: "none",
     wind: true,
     windStrength: 1,
@@ -345,7 +349,7 @@ export const useLab = create<LabState>(() => ({
     lightningNow: 0,
     puddles: true,
     waterLevel: -0.075,
-    reflection: true,
+    reflection: !IS_MOBILE, // 12-19: 모바일은 반사 패스 없이 하늘색만 비친다 (반사 한 번이 약 13만 삼각형)
     reflectionRes: 0.5,
     blur: true,
     grassInReflection: false,

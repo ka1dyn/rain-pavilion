@@ -52,6 +52,7 @@ const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uHeightScale;
   uniform float uWidthScale;
+  uniform float uThin; // 먼 잔디 밀도 줄이기: 이 구역에서 덜 그린 만큼 잎을 넓힌다 (구역마다 그리기 직전에 바뀐다)
   uniform float uWindStrength;
   uniform float uWindSpeed;
   uniform sampler2D uPush;   // 눌림 지도 (interaction.ts): rg = 눕는 방향 × 세기
@@ -70,7 +71,7 @@ const vertexShader = /* glsl */ `
   void main() {
     vEdge = aBlade.x;
     // 높이·폭 배율은 잎 로컬 좌표에 곱한다 (배치는 그대로 두고 크기만 바꾼다)
-    vec3 local = position * vec3(uWidthScale, uHeightScale, 1.0);
+    vec3 local = position * vec3(uWidthScale * uThin, uHeightScale, 1.0);
     vec4 world = modelMatrix * instanceMatrix * vec4(local, 1.0);
     float wind = 0.5;
     // 잎 뿌리(인스턴스 행렬의 이동 성분)와 잎 길이(인스턴스 y 배율 × 높이 배율)
@@ -221,6 +222,13 @@ const LOD_NEAR = 4; // 이 안쪽은 실험실 "잎 분할" 그대로
 const LOD_MID = 10; // 이 안쪽은 3단, 바깥은 2단
 const LOD_SEGMENTS = [Infinity, 3, 2];
 const LOD_BASE_TAN = Math.tan(THREE.MathUtils.degToRad(25));
+// 먼 잔디 밀도 줄이기 (모바일 기본, 12-19). iPhone 진단에서 잔디 비용은 보이는 잎 수에 비례했다.
+// 구역 안의 잎은 심은 순서(무작위 위치)로 들어 있어서 앞에서부터 일부만 그리면 고르게 솎아진다.
+// 덜 그린 만큼 잎을 넓혀 빽빽한 느낌을 유지한다 (남긴 비율 k일 때 폭 1/√k: 덮는 넓이를 다 메우면 잎이 띠처럼 보인다).
+// 거리는 분할 LOD와 같은 기준 (화각 보정한 m)
+const THIN_START = 5; // 여기까지는 전부 그린다
+const THIN_END = 12; // 여기부터는 THIN_MIN만 그린다
+const THIN_MIN = 0.4;
 
 interface Cell {
   mesh: THREE.InstancedMesh;
@@ -229,6 +237,8 @@ interface Cell {
   half: number; // 구역 가로 반경 (잎 뿌리 기준)
   rise: number; // 구역 안 뿌리 높이 차
   maxLen: number; // 구역에서 가장 긴 잎 (높이 배율 1 기준)
+  total: number; // 구역에 심은 잎 수
+  widen: number; // 먼 잔디 밀도 줄이기의 폭 배율 (셰이더 uThin)
 }
 
 // 구역 경계 구 반지름: 잎은 뿌리에서 최대 잎 길이만큼 (바람·커서로 어느 쪽으로 휘어도) 벗어나므로 그만큼 키운다
@@ -293,6 +303,7 @@ export default function Grass({
           uTime: { value: 0 },
           uHeightScale: { value: 1 },
           uWidthScale: { value: 1 },
+          uThin: { value: 1 },
           uWindStrength: { value: 1 },
           uWindSpeed: { value: 1 },
           uPush: { value: null },
@@ -391,15 +402,25 @@ export default function Grass({
       const mesh = new THREE.InstancedMesh(lods[0], material, n);
       mesh.count = 0;
       mesh.frustumCulled = chunks;
-      index[c] = out.length;
-      out.push({
+      const cell: Cell = {
         mesh,
         lods,
         center: new THREE.Vector3(),
         half: 0,
         rise: 0,
         maxLen: 0,
-      });
+        total: n,
+        widen: 1,
+      };
+      // 재질 하나를 모든 구역이 함께 쓰므로, 구역마다 다른 폭 배율은 그리기 직전에 넣고 다시 올린다
+      mesh.onBeforeRender = (_r, _s, _c, _g, m) => {
+        const sm = m as THREE.ShaderMaterial;
+        if (sm.uniforms.uThin.value === cell.widen) return;
+        sm.uniforms.uThin.value = cell.widen;
+        sm.uniformsNeedUpdate = true;
+      };
+      index[c] = out.length;
+      out.push(cell);
     }
     // 구역마다 행렬·잎 값을 채우고 경계 범위를 잰다
     const minX = new Float32Array(out.length).fill(Infinity);
@@ -614,23 +635,26 @@ export default function Grass({
         cell.mesh.boundingSphere!.radius = cellRadius(cell, n.grassHeight);
     }
 
-    // 거리별 분할: 구역 경계 구까지의 거리를 화각으로 보정한다 (망원이면 멀어도 크게 보인다)
+    // 거리별 분할·밀도: 구역 경계 구까지의 거리를 화각으로 보정한다 (망원이면 멀어도 크게 보인다)
     const lod = n.grassLod && n.grassChunks;
+    const thin = n.grassThin && n.grassChunks;
     const cam = camera as THREE.PerspectiveCamera;
     const zoom = cam.isPerspectiveCamera
       ? Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / LOD_BASE_TAN
       : 1;
     camPos.current.setFromMatrixPosition(camera.matrixWorld);
     for (const cell of list) {
-      let level = 0;
-      if (lod) {
-        const sphere = cell.mesh.boundingSphere!;
-        const d =
-          Math.max(0, camPos.current.distanceTo(sphere.center) - sphere.radius) * zoom;
-        level = d < LOD_NEAR ? 0 : d < LOD_MID ? 1 : 2;
-      }
+      const sphere = cell.mesh.boundingSphere!;
+      const d =
+        Math.max(0, camPos.current.distanceTo(sphere.center) - sphere.radius) * zoom;
+      const level = !lod ? 0 : d < LOD_NEAR ? 0 : d < LOD_MID ? 1 : 2;
       const g = cell.lods[level];
       if (cell.mesh.geometry !== g) cell.mesh.geometry = g;
+      const keep = thin
+        ? 1 - (1 - THIN_MIN) * THREE.MathUtils.smoothstep(d, THIN_START, THIN_END)
+        : 1;
+      cell.mesh.count = Math.max(1, Math.round(cell.total * keep));
+      cell.widen = 1 / Math.sqrt(keep);
     }
   });
 

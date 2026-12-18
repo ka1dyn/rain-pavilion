@@ -1,4 +1,5 @@
 import { useLab, type LabState, type SceneLab } from "./store";
+import { MAX_DPR } from "@/features/scene/dpr";
 
 // 모바일 진단 (12-19). 폰에서는 GPU 시간을 잴 수 없고(타이머 확장 미지원) 콘솔도 보기 어렵다.
 // 그래서 설정을 하나씩 바꿔 가며 같은 장면을 몇 초씩 그리고, 그동안의 FPS와 드랍률을 표로 보여 준다.
@@ -66,10 +67,10 @@ const quantile = (a: number[], q: number) => {
   return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : NaN;
 };
 
-// R3F와 같은 방식으로 지금 적용되는 배율을 구한다 (기본은 1~1.5 사이로 기기 배율을 자른 값)
+// R3F와 같은 방식으로 지금 적용되는 배율을 구한다 (기본은 1~MAX_DPR 사이로 기기 배율을 자른 값)
 function currentDpr(state: LabState) {
   if (state.dpr !== "default") return state.dpr;
-  return Math.min(Math.max(1, window.devicePixelRatio), 1.5);
+  return Math.min(Math.max(1, window.devicePixelRatio), MAX_DPR);
 }
 
 let running = false;

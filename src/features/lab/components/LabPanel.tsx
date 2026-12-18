@@ -7,6 +7,8 @@ import { homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { LAYOUT } from "@/features/scene/models/layout";
 import LabTitlePreview from "./LabTitlePreview";
 import { runDiagnosis } from "../diagnose";
+import { IS_MOBILE } from "@/shared/utils/device";
+import { MAX_DPR } from "@/features/scene/dpr";
 import { TITLE_FONTS } from "@/features/intro/constants";
 
 // 제목 글꼴 비교용: Pretendard 밖의 글꼴을 Google Fonts에서 한 번에 받는다 (실험실에서만)
@@ -177,12 +179,13 @@ export default function LabPanel() {
     잔디: folder({
       "잔디 켜기": true,
       "잔디 개수": {
-        value: 100000,
+        value: IS_MOBILE ? 50000 : 100000,
         options: { "10k": 10000, "25k": 25000, "50k": 50000, "100k": 100000 },
       },
       "잎 분할": { value: 6, options: { "2": 2, "4": 4, "6": 6, "10": 10 } },
       "구역 나눠 화면 밖 건너뛰기": true,
       "먼 잎 분할 줄이기 (LOD)": true,
+      "먼 잔디 밀도 줄이기": IS_MOBILE,
       "잔디 높이 배율": { value: 2.1, min: 0.5, max: 4, step: 0.1 },
       "잔디 폭 배율": { value: 1.2, min: 0.5, max: 3, step: 0.1 },
       "물웅덩이에도 심기": false,
@@ -207,7 +210,7 @@ export default function LabPanel() {
       "젖은 물가 폭 (mm)": { value: 6, min: 0, max: 30, step: 0.5 },
       "젖은 돌 밝기": { value: 0.6, min: 0.2, max: 1, step: 0.05 },
       "물가 전환 깊이 (mm)": { value: 3, min: 0.5, max: 15, step: 0.5 },
-      "평면 반사": true,
+      "평면 반사": !IS_MOBILE,
       "반사 해상도": {
         value: 0.5,
         options: { "1/2 CSS": 0.5, "1/4 CSS": 0.25, "1 CSS": 1 },
@@ -314,7 +317,7 @@ export default function LabPanel() {
       DPR: {
         value: "default",
         options: {
-          "기본 (1~1.5)": "default",
+          [`기본 (1~${MAX_DPR})`]: "default",
           "0.5": 0.5,
           "1": 1,
           "1.5": 1.5,
@@ -432,6 +435,7 @@ export default function LabPanel() {
         grassSegments: v["잎 분할"] as number,
         grassChunks: v["구역 나눠 화면 밖 건너뛰기"],
         grassLod: v["먼 잎 분할 줄이기 (LOD)"],
+        grassThin: v["먼 잔디 밀도 줄이기"],
         grassDiag: "none", // 모바일 진단 전용 (lab/diagnose.ts가 직접 바꾼다)
         wind: v["바람 켜기"],
         windStrength: v["바람 세기"],
