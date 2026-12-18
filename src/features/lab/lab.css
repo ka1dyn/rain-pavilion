@@ -10,3 +10,9 @@
   display: flex;
   pointer-events: none;
 }
+
+/* 모바일 진단(lab/diagnose.ts) 중에는 패널과 HUD를 숨긴다. 화면을 덮은 DOM도 합성 비용이 들어 측정에 섞인다 */
+body.lab-diagnosing .lab-panel,
+body.lab-diagnosing .lab-hud {
+  display: none !important;
+}

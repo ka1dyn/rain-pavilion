@@ -6,6 +6,7 @@ import { homeFov, homePose, isCameraMoving, overviewPose } from "@/shared/hooks/
 import { homeShift, homeShiftY, viewShift } from "@/shared/utils/viewShift";
 import { LAYOUT } from "@/features/scene/models/layout";
 import LabTitlePreview from "./LabTitlePreview";
+import { runDiagnosis } from "../diagnose";
 import { TITLE_FONTS } from "@/features/intro/constants";
 
 // 제목 글꼴 비교용: Pretendard 밖의 글꼴을 Google Fonts에서 한 번에 받는다 (실험실에서만)
@@ -300,6 +301,8 @@ export default function LabPanel() {
       ),
     }),
     "렌더링·측정": folder({
+      // 설정을 하나씩 바꿔 가며 FPS·드랍률을 재고 표로 보여 준다 (lab/diagnose.ts). 약 55초
+      "모바일 진단 실행 (약 1분)": button(() => void runDiagnosis()),
       "측정 도구": {
         value: "none",
         options: {
@@ -429,6 +432,7 @@ export default function LabPanel() {
         grassSegments: v["잎 분할"] as number,
         grassChunks: v["구역 나눠 화면 밖 건너뛰기"],
         grassLod: v["먼 잎 분할 줄이기 (LOD)"],
+        grassDiag: "none", // 모바일 진단 전용 (lab/diagnose.ts가 직접 바꾼다)
         wind: v["바람 켜기"],
         windStrength: v["바람 세기"],
         windSpeed: v["바람 속도"],
@@ -565,7 +569,7 @@ export default function LabPanel() {
   return (
     <>
       <LabTitlePreview />
-      <div style={{ position: "fixed", top: 0, right: 0, zIndex: 10000004 }}>
+      <div className="lab-panel" style={{ position: "fixed", top: 0, right: 0, zIndex: 10000004 }}>
         <Leva
           titleBar={{ title: "R3F 실험실" }}
           theme={{ sizes: { rootWidth: "360px", controlWidth: "120px" } }}

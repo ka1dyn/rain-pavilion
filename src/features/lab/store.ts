@@ -41,6 +41,10 @@ export interface SceneLab {
   grassSegments: number; // 잎 하나의 세로 분할 수 (삼각형 = 2 × 분할). 2면 꺾인 막대처럼 휜다
   grassChunks: boolean; // 잔디를 구역으로 나눠 화면 밖 구역을 건너뛴다 (끄면 예전처럼 전체를 한 번에)
   grassLod: boolean; // 먼 구역은 잎 분할을 3단·2단으로 줄인다 (구역 나누기를 켰을 때만)
+  // 모바일 진단(lab/diagnose.ts) 전용. 패널에는 없다.
+  //   noPixels: 잎 폭을 0으로 만들어 정점 계산은 그대로 하고 픽셀은 하나도 그리지 않는다 (정점 비용만 남는다)
+  //   flat: 픽셀 셰이더를 단색 한 줄로 바꾼다 (픽셀 수는 그대로, 셰이더 계산만 없앤다)
+  grassDiag: "none" | "noPixels" | "flat";
   wind: boolean;
   windStrength: number; // 바람 세기 배율
   windSpeed: number; // 바람 속도 배율 (흔들림·돌풍이 흐르는 빠르기)
@@ -255,6 +259,7 @@ export const useLab = create<LabState>(() => ({
     grassSegments: 6,
     grassChunks: true, // 12-19 모바일 최적화
     grassLod: true,
+    grassDiag: "none",
     wind: true,
     windStrength: 1,
     windSpeed: 1,

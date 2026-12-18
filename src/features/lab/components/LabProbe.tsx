@@ -185,6 +185,7 @@ export default function LabProbe({ gpuTimer = true }: { gpuTimer?: boolean }) {
 
     // ---- HUD ----
     const hud = document.createElement("pre");
+    hud.className = "lab-hud"; // 모바일 진단 중에는 숨긴다 (lab.css)
     hud.style.cssText = [
       "position:fixed",
       "left:8px",

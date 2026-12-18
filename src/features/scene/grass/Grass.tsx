@@ -173,6 +173,11 @@ const fragmentShader = /* glsl */ `
   ${CURSOR_GLOW_GLSL}
 
   void main() {
+    #ifdef FLAT
+      // 모바일 진단: 셰이더 계산 없이 단색 (lab/diagnose.ts)
+      gl_FragColor = vec4(uTip, 1.0);
+      return;
+    #endif
     vec3 color = mix(uBase, uTip, vHeight * vHeight);
     color *= 0.6 + vWind * 0.8;
     // 퍼걸러 아래 등의 빛: 수평 거리 제곱으로 줄어드는 따뜻한 색을 잎 끝에 더한다
@@ -267,6 +272,7 @@ export default function Grass({
   const cursorPush = useLab((s) => s.scene.cursorPush);
   // 실험실 비교용: 끄면 예전처럼 잎 전체를 화면 밖 판정 없이 한 번에 그린다
   const chunks = useLab((s) => s.scene.grassChunks);
+  const flat = useLab((s) => s.scene.grassDiag === "flat");
 
   const material = useMemo(
     () =>
@@ -278,6 +284,7 @@ export default function Grass({
         defines: {
           ...(wind ? { WIND: "" } : {}),
           ...(cursorPush ? { CURSOR: "" } : {}),
+          ...(flat ? { FLAT: "" } : {}),
         },
         uniforms: {
           ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
@@ -302,7 +309,7 @@ export default function Grass({
           ...cursorGlowUniforms(),
         },
       }),
-    [wind, cursorPush],
+    [wind, cursorPush, flat],
   );
   useLayoutEffect(() => () => material.dispose(), [material]);
 
@@ -590,7 +597,8 @@ export default function Grass({
     // 들판 전체 바람 방향: 예전 정점 셰이더의 texture2D(uWind, vec2(time * 0.004, 0.37)).a
     u.uWindAng.value = sampleWind(clock.elapsedTime * n.windSpeed * 0.004, 0.37, 3);
     u.uHeightScale.value = n.grassHeight;
-    u.uWidthScale.value = n.grassWidth;
+    // 모바일 진단 "정점만": 폭 0이면 잎이 넓이 없는 선이 되어 정점 계산만 하고 픽셀은 그리지 않는다
+    u.uWidthScale.value = n.grassDiag === "noPixels" ? 0 : n.grassWidth;
     u.uWindStrength.value = n.windStrength;
     u.uWindSpeed.value = n.windSpeed;
     u.uLampPos.value.fromArray(n.lampPos);
