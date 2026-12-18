@@ -75,3 +75,29 @@ let windTex: THREE.DataTexture | null = null;
 export function getWindTexture() {
   return (windTex ??= createWindTexture());
 }
+
+// 바람 텍스처를 CPU에서 읽는다 (GPU의 texture2D와 같은 방식: 반복 + 선형 보간, [0, 1]).
+// 잎마다 값이 정해진 성분(씨앗·장소별 바람 방향)과 들판 전체가 같은 값을 쓰는 성분(전체 바람 방향)을
+// 정점마다 텍스처로 다시 읽지 않도록 미리 계산할 때 쓴다 (grass/Grass.tsx).
+export function sampleWind(u: number, v: number, channel: number) {
+  const data = getWindTexture().image.data as Uint8Array;
+  const S = WIND_SIZE;
+  const x = u * S - 0.5;
+  const y = v * S - 0.5;
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const fx = x - x0;
+  const fy = y - y0;
+  const at = (ix: number, iy: number) => {
+    ix = ((ix % S) + S) % S;
+    iy = ((iy % S) + S) % S;
+    return data[(iy * S + ix) * 4 + channel];
+  };
+  const a = at(x0, y0);
+  const b = at(x0 + 1, y0);
+  const c = at(x0, y0 + 1);
+  const d = at(x0 + 1, y0 + 1);
+  const top = a + (b - a) * fx;
+  const bottom = c + (d - c) * fx;
+  return (top + (bottom - top) * fy) / 255;
+}

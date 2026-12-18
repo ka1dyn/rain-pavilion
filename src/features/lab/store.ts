@@ -39,6 +39,8 @@ export interface SceneLab {
   grassCount: number;
   groundSize: number; // 돌 지형 한 변(m)
   grassSegments: number; // 잎 하나의 세로 분할 수 (삼각형 = 2 × 분할). 2면 꺾인 막대처럼 휜다
+  grassChunks: boolean; // 잔디를 구역으로 나눠 화면 밖 구역을 건너뛴다 (끄면 예전처럼 전체를 한 번에)
+  grassLod: boolean; // 먼 구역은 잎 분할을 3단·2단으로 줄인다 (구역 나누기를 켰을 때만)
   wind: boolean;
   windStrength: number; // 바람 세기 배율
   windSpeed: number; // 바람 속도 배율 (흔들림·돌풍이 흐르는 빠르기)
@@ -251,6 +253,8 @@ export const useLab = create<LabState>(() => ({
     grassCount: 100000,
     groundSize: 17,
     grassSegments: 6,
+    grassChunks: true, // 12-19 모바일 최적화
+    grassLod: true,
     wind: true,
     windStrength: 1,
     windSpeed: 1,

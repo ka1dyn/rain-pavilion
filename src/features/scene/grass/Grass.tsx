@@ -3,14 +3,14 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { GRASS_LAYER } from "../constants";
-import { clumpNoise, getWindTexture } from "../noise";
+import { clumpNoise, getWindTexture, sampleWind } from "../noise";
 import { InteractionMap } from "./interaction";
 import { terrainLayout, useTerrainSampler } from "../terrain";
 import { lightningUniforms } from "../lightningUniforms";
 import { CURSOR_GLOW_GLSL, cursorGlowUniforms } from "./cursorGlow";
 import { clearDistance } from "../models/layout";
 
-// 인스턴스 잔디: 위로 갈수록 좁아지는 띠 하나를 InstancedMesh로 수만 번 그린다 (드로우콜 1).
+// 인스턴스 잔디: 위로 갈수록 좁아지는 띠 하나를 InstancedMesh로 수만 번 그린다 (구역마다 드로우콜 1, 아래 CELL).
 // 조명 계산 없이 높이 그라데이션 + 바람 밝기 + 퍼걸러 등의 따뜻한 빛을 셰이더에서 흉내 낸다.
 // 돌 지형 표면에 심고, 수면보다 낮은 곳(물웅덩이)은 비우며, 지형 알파맵을 따라 가장자리에서 작아진다.
 
@@ -60,11 +60,15 @@ const vertexShader = /* glsl */ `
   varying float vHeight;
   varying float vWind;
   varying vec3 vWorld;
-  attribute float aEdge; // 지형 가장자리 정도 (1: 안쪽, 0: 땅이 사라지는 끝)
+  // 잎마다 정해진 값 (심을 때 CPU에서 계산한다. 잎의 정점 14개가 같은 텍스처를 매번 다시 읽지 않게)
+  //   x: 지형 가장자리 정도 (1: 안쪽, 0: 땅이 사라지는 끝)
+  //   y: 뻣뻣함·위상 씨앗, z: 커서 밀기 씨앗, w: 장소마다 다른 바람 방향 성분
+  attribute vec4 aBlade;
+  uniform float uWindAng; // 들판 전체가 같이 쓰는 바람 방향 성분 (CPU에서 같은 텍스처를 읽어 넘긴다)
   varying float vEdge;
 
   void main() {
-    vEdge = aEdge;
+    vEdge = aBlade.x;
     // 높이·폭 배율은 잎 로컬 좌표에 곱한다 (배치는 그대로 두고 크기만 바꾼다)
     vec3 local = position * vec3(uWidthScale, uHeightScale, 1.0);
     vec4 world = modelMatrix * instanceMatrix * vec4(local, 1.0);
@@ -83,8 +87,7 @@ const vertexShader = /* glsl */ `
       // 바람 방향 위치로 위상을 정해 "눕는 띠"가 들판을 가로질러 흘러가게 한다.
 
       // 1) 바람 방향: 들판 전체가 함께 천천히 바뀐다 (장소마다 흩뜨리지 않음)
-      float ang = 0.6 + (texture2D(uWind, vec2(time * 0.004, 0.37)).a - 0.5) * 1.6
-                      + (texture2D(uWind, root.xz * 0.006).a - 0.5) * 0.4;
+      float ang = 0.6 + (uWindAng - 0.5) * 1.6 + (aBlade.w - 0.5) * 0.4;
       dir = vec2(cos(ang), sin(ang));
       vec2 perp = vec2(-dir.y, dir.x);
 
@@ -102,7 +105,7 @@ const vertexShader = /* glsl */ `
       gust = 0.35 + 0.65 * smoothstep(0.25, 0.75, gust);
 
       // 4) 잎마다 차이는 작게만: 뻣뻣함과 아주 작은 위상 어긋남
-      float seed = texture2D(uWind, root.xz * 0.5).b;
+      float seed = aBlade.y;
       float stiff = 0.8 + seed * 0.4;
       float jitter = sin(time * 0.7 + seed * 6.28) * 0.04;
       // 잎끝이 뿌리보다 살짝 늦게 따라와 낭창하게 휜다
@@ -122,7 +125,7 @@ const vertexShader = /* glsl */ `
       vec2 push = texture2D(uPush, root.xz / uPushExtent + 0.5).rg;
       float pushLen = length(push);
       if (pushLen > 1e-4) {
-        float pseed = texture2D(uWind, root.xz * 0.5 + 0.31).b;
+        float pseed = aBlade.z;
         float pstiff = 0.75 + pseed * 0.5;
         // 잎마다 회복 속도를 ±20% 다르게: 남은 세기를 그만큼 앞당기거나 늦춘다
         float k = clamp(1.0 - (1.0 - pushLen) * (0.8 + 0.4 * pseed), 0.0, 1.0);
@@ -198,6 +201,36 @@ function rng(seed: number) {
   };
 }
 
+// ---- 구역 나누기와 거리별 분할 (모바일 정점 비용, 12-19) ----
+// 예전에는 잎 10만 개를 InstancedMesh 하나로 그리고 화면 밖 판정을 껐다(frustumCulled=false).
+// 화각 26°로 책상만 보는 홈 화면에서도 들판 전체의 정점 140만 개를 매 프레임 계산했다.
+// 노트북 GPU에서는 티가 안 나지만, 모바일 GPU는 정점 처리 결과를 메모리에 한 번 써 두고 다시 읽어서
+// 정점 수가 해상도와 상관없이 그대로 부담이 된다.
+//   - 구역: 들판을 CELL 크기 격자로 나눠 구역마다 InstancedMesh 하나. three가 화면 밖 구역을 건너뛰고,
+//     가까운 구역부터 그려 뒤에 가려진 잎의 픽셀도 깊이 테스트로 걸러진다.
+//   - 거리별 분할: 멀리 있는 잎은 몇 픽셀이라 6단으로 휘어도 3단·2단과 구별되지 않는다.
+//     잎 길이 0.4m, 휜 각도 0.6rad일 때 3단 근사의 오차는 약 3mm (6m에서 1픽셀 아래).
+const CELL = 2.5; // 구역 한 변 (m)
+// 분할을 바꾸는 거리 (m). 화각 50°일 때 기준이고, 화각이 좁으면(망원) 그만큼 가까운 것으로 본다
+const LOD_NEAR = 4; // 이 안쪽은 실험실 "잎 분할" 그대로
+const LOD_MID = 10; // 이 안쪽은 3단, 바깥은 2단
+const LOD_SEGMENTS = [Infinity, 3, 2];
+const LOD_BASE_TAN = Math.tan(THREE.MathUtils.degToRad(25));
+
+interface Cell {
+  mesh: THREE.InstancedMesh;
+  lods: THREE.BufferGeometry[]; // 가까운 것부터. 분할 수가 같은 단계는 같은 지오메트리
+  center: THREE.Vector3;
+  half: number; // 구역 가로 반경 (잎 뿌리 기준)
+  rise: number; // 구역 안 뿌리 높이 차
+  maxLen: number; // 구역에서 가장 긴 잎 (높이 배율 1 기준)
+}
+
+// 구역 경계 구 반지름: 잎은 뿌리에서 최대 잎 길이만큼 (바람·커서로 어느 쪽으로 휘어도) 벗어나므로 그만큼 키운다
+function cellRadius(cell: Cell, heightScale: number) {
+  return Math.hypot(cell.half, cell.rise / 2) + cell.maxLen * heightScale;
+}
+
 interface GrassProps {
   count: number;
   segments: number;
@@ -211,7 +244,7 @@ export default function Grass({
   wind,
   inReflection,
 }: GrassProps) {
-  const mesh = useRef<THREE.InstancedMesh>(null!);
+  const group = useRef<THREE.Group>(null!);
   const groundSize = useLab((s) => s.scene.groundSize);
   const layout = useMemo(() => terrainLayout(groundSize), [groundSize]);
   const terrain = useTerrainSampler(layout);
@@ -232,8 +265,9 @@ export default function Grass({
   const puddles = useLab((s) => s.scene.puddles);
   const onWater = useLab((s) => s.scene.grassOnWater);
   const cursorPush = useLab((s) => s.scene.cursorPush);
+  // 실험실 비교용: 끄면 예전처럼 잎 전체를 화면 밖 판정 없이 한 번에 그린다
+  const chunks = useLab((s) => s.scene.grassChunks);
 
-  const geometry = useMemo(() => createBladeGeometry(segments), [segments]);
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -248,6 +282,7 @@ export default function Grass({
         uniforms: {
           ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
           uWind: { value: getWindTexture() },
+          uWindAng: { value: 0.5 },
           uTime: { value: 0 },
           uHeightScale: { value: 1 },
           uWidthScale: { value: 1 },
@@ -269,18 +304,20 @@ export default function Grass({
       }),
     [wind, cursorPush],
   );
-
-  // 이전 지오메트리·재질은 바뀌거나 언마운트될 때 해제한다 (R3F는 prop으로 넘긴 객체를 해제하지 않는다)
-  useLayoutEffect(() => () => geometry.dispose(), [geometry]);
   useLayoutEffect(() => () => material.dispose(), [material]);
 
-  useLayoutEffect(() => {
-    const m = mesh.current;
+  // 잎을 심고 구역별 InstancedMesh를 만든다. 난수 순서는 예전과 같아서 배치도 예전과 똑같다
+  const cells = useMemo(() => {
     const rand = rng(7);
     const dummy = new THREE.Object3D();
+    const matrices = new Float32Array(count * 16);
+    const blade = new Float32Array(count * 4);
+    const cellOf = new Int32Array(count);
+    // 구역 격자: chunks를 끄면 구역 하나
+    const side = chunks ? Math.max(1, Math.ceil((outer * 2) / CELL)) : 1;
+    const cellSize = (outer * 2) / side;
+    const perCell = new Int32Array(side * side);
     let placed = 0;
-    // 잎마다 가장자리 정도를 넣는 인스턴스 속성. 개수가 바뀔 때마다 새로 만든다
-    const edge = new Float32Array(count);
     let guard = 0;
     while (placed < count && guard++ < count * 20) {
       // 원 안에 균일하게 뽑는다
@@ -309,20 +346,100 @@ export default function Grass({
       const height = (0.08 + Math.pow(rand(), 1.6) * 0.32) * clump * mow;
       dummy.scale.set(0.018 + rand() * 0.017, height, 1);
       dummy.updateMatrix();
-      // 가장자리는 키·밀도를 건드리지 않고 색만 어둡게 한다(셰이더의 aEdge).
+      dummy.matrix.toArray(matrices, placed * 16);
+      // 가장자리는 키·밀도를 건드리지 않고 색만 어둡게 한다(셰이더의 aBlade.x).
       // 거리 기준으로 fadeStart부터 outer까지 부드럽게 1 → 0
-      edge[placed] = 1 - THREE.MathUtils.smoothstep(r, fadeStart, outer);
-      m.setMatrixAt(placed++, dummy.matrix);
+      blade[placed * 4] = 1 - THREE.MathUtils.smoothstep(r, fadeStart, outer);
+      // 예전에 정점 셰이더가 뿌리 위치로 읽던 바람 텍스처 값 (같은 좌표, 같은 채널)
+      blade[placed * 4 + 1] = sampleWind(x * 0.5, z * 0.5, 2);
+      blade[placed * 4 + 2] = sampleWind(x * 0.5 + 0.31, z * 0.5 + 0.31, 2);
+      blade[placed * 4 + 3] = sampleWind(x * 0.006, z * 0.006, 3);
+      const cx = Math.min(side - 1, Math.floor((x + outer) / cellSize));
+      const cz = Math.min(side - 1, Math.floor((z + outer) / cellSize));
+      const c = cz * side + cx;
+      cellOf[placed] = c;
+      perCell[c]++;
+      placed++;
     }
-    m.count = placed;
-    m.geometry.setAttribute(
-      "aEdge",
-      new THREE.InstancedBufferAttribute(edge, 1),
-    );
-    m.instanceMatrix.needsUpdate = true;
+
+    // 분할 단계별 잎 모양. 같은 분할 수는 하나만 만든다
+    const levelSegments = LOD_SEGMENTS.map((n) => Math.min(segments, n));
+
+    const out: Cell[] = [];
+    const index = new Int32Array(side * side).fill(-1);
+    for (let c = 0; c < side * side; c++) {
+      const n = perCell[c];
+      if (n === 0) continue;
+      const blades = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+      const shapes = new Map<number, THREE.BufferGeometry>();
+      const lods = levelSegments.map((seg) => {
+        let g = shapes.get(seg);
+        if (!g) {
+          g = createBladeGeometry(seg);
+          g.setAttribute("aBlade", blades);
+          shapes.set(seg, g);
+        }
+        return g;
+      });
+      const mesh = new THREE.InstancedMesh(lods[0], material, n);
+      mesh.count = 0;
+      mesh.frustumCulled = chunks;
+      index[c] = out.length;
+      out.push({
+        mesh,
+        lods,
+        center: new THREE.Vector3(),
+        half: 0,
+        rise: 0,
+        maxLen: 0,
+      });
+    }
+    // 구역마다 행렬·잎 값을 채우고 경계 범위를 잰다
+    const minX = new Float32Array(out.length).fill(Infinity);
+    const maxX = new Float32Array(out.length).fill(-Infinity);
+    const minZ = new Float32Array(out.length).fill(Infinity);
+    const maxZ = new Float32Array(out.length).fill(-Infinity);
+    const minY = new Float32Array(out.length).fill(Infinity);
+    const maxY = new Float32Array(out.length).fill(-Infinity);
+    for (let i = 0; i < placed; i++) {
+      const k = index[cellOf[i]];
+      const cell = out[k];
+      const m = cell.mesh;
+      const j = m.count++;
+      (m.instanceMatrix.array as Float32Array).set(
+        matrices.subarray(i * 16, i * 16 + 16),
+        j * 16,
+      );
+      const attr = cell.lods[0].getAttribute("aBlade") as THREE.InstancedBufferAttribute;
+      (attr.array as Float32Array).set(blade.subarray(i * 4, i * 4 + 4), j * 4);
+      const x = matrices[i * 16 + 12];
+      const y = matrices[i * 16 + 13];
+      const z = matrices[i * 16 + 14];
+      // 잎 길이 = 인스턴스 y축 길이 (셰이더의 length(instanceMatrix[1].xyz))
+      const len = Math.hypot(matrices[i * 16 + 4], matrices[i * 16 + 5], matrices[i * 16 + 6]);
+      minX[k] = Math.min(minX[k], x);
+      maxX[k] = Math.max(maxX[k], x);
+      minZ[k] = Math.min(minZ[k], z);
+      maxZ[k] = Math.max(maxZ[k], z);
+      minY[k] = Math.min(minY[k], y);
+      maxY[k] = Math.max(maxY[k], y);
+      cell.maxLen = Math.max(cell.maxLen, len);
+    }
+    // 경계 구 반지름은 높이 배율에 따라 프레임에서 고친다. 첫 프레임 전에 그려져도 맞도록 지금 값으로 한 번 잰다
+    const height = useLab.getState().scene.grassHeight;
+    out.forEach((cell, k) => {
+      cell.center.set((minX[k] + maxX[k]) / 2, (minY[k] + maxY[k]) / 2, (minZ[k] + maxZ[k]) / 2);
+      cell.half = Math.hypot(maxX[k] - minX[k], maxZ[k] - minZ[k]) / 2;
+      cell.rise = maxY[k] - minY[k];
+      cell.mesh.instanceMatrix.needsUpdate = true;
+      cell.mesh.boundingSphere = new THREE.Sphere(cell.center.clone(), cellRadius(cell, height));
+    });
+    return out;
   }, [
     count,
-    geometry,
+    segments,
+    chunks,
+    material,
     terrain,
     outer,
     fadeStart,
@@ -331,10 +448,43 @@ export default function Grass({
     onWater,
   ]);
 
+  // 바뀌거나 언마운트될 때 구역 지오메트리를 해제한다 (R3F는 primitive로 넘긴 객체를 해제하지 않는다)
+  useLayoutEffect(
+    () => () => {
+      for (const cell of cells) {
+        for (const g of new Set(cell.lods)) g.dispose();
+        cell.mesh.dispose();
+      }
+    },
+    [cells],
+  );
+
+  // 구역 메시를 그룹에 붙인다. 높이 배율을 마지막으로 반영한 값은 프레임에서 경계 구를 고칠 때 쓴다
+  const lastHeight = useRef(NaN);
   useLayoutEffect(() => {
-    if (inReflection) mesh.current.layers.enable(GRASS_LAYER);
-    else mesh.current.layers.disable(GRASS_LAYER);
-  }, [inReflection]);
+    const g = group.current;
+    for (const cell of cells) g.add(cell.mesh);
+    lastHeight.current = NaN;
+    return () => {
+      for (const cell of cells) g.remove(cell.mesh);
+    };
+  }, [cells]);
+
+  useLayoutEffect(() => {
+    for (const cell of cells) {
+      if (inReflection) cell.mesh.layers.enable(GRASS_LAYER);
+      else cell.mesh.layers.disable(GRASS_LAYER);
+    }
+  }, [inReflection, cells]);
+
+  // 프레임에서 고치는 값 (useMemo 값을 프레임 안에서 직접 고치지 않도록 ref로 넘긴다)
+  const cellsRef = useRef<Cell[]>([]);
+  const materialRef = useRef(material);
+  useLayoutEffect(() => {
+    cellsRef.current = cells;
+    materialRef.current = material;
+  }, [cells, material]);
+  const camPos = useRef(new THREE.Vector3());
 
   // ---- 커서 밀기: 화면 커서를 땅 높이 평면에 투영하고, 지나간 길을 눌림 지도에 기록한다 ----
   // 장면 전체에 레이캐스트하지 않고 평면 하나와만 교차시켜서 비용이 거의 없다.
@@ -380,7 +530,7 @@ export default function Grass({
 
   useFrame(({ clock, pointer, camera }, delta) => {
     const n = useLab.getState().scene;
-    const u = (mesh.current.material as THREE.ShaderMaterial).uniforms;
+    const u = materialRef.current.uniforms;
     if (n.cursorPush) {
       const c = cursorRef.current;
       const dt = Math.min(delta, 0.05);
@@ -437,6 +587,8 @@ export default function Grass({
       u.uPushExtent.value = extent;
     }
     u.uTime.value = clock.elapsedTime;
+    // 들판 전체 바람 방향: 예전 정점 셰이더의 texture2D(uWind, vec2(time * 0.004, 0.37)).a
+    u.uWindAng.value = sampleWind(clock.elapsedTime * n.windSpeed * 0.004, 0.37, 3);
     u.uHeightScale.value = n.grassHeight;
     u.uWidthScale.value = n.grassWidth;
     u.uWindStrength.value = n.windStrength;
@@ -445,17 +597,34 @@ export default function Grass({
     u.uLampColor.value.set(n.lampColor);
     // 실험실 "잔디에 비친 등빛" 배율을 곱해 넘긴다 (기본 0.05)
     u.uLampIntensity.value = n.lampOn ? n.lampIntensity * n.grassLampGlow : 0;
+
+    // 높이 배율은 실험실 슬라이더라 바뀔 때만 경계 구를 다시 잰다
+    const list = cellsRef.current;
+    if (lastHeight.current !== n.grassHeight) {
+      lastHeight.current = n.grassHeight;
+      for (const cell of list)
+        cell.mesh.boundingSphere!.radius = cellRadius(cell, n.grassHeight);
+    }
+
+    // 거리별 분할: 구역 경계 구까지의 거리를 화각으로 보정한다 (망원이면 멀어도 크게 보인다)
+    const lod = n.grassLod && n.grassChunks;
+    const cam = camera as THREE.PerspectiveCamera;
+    const zoom = cam.isPerspectiveCamera
+      ? Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / LOD_BASE_TAN
+      : 1;
+    camPos.current.setFromMatrixPosition(camera.matrixWorld);
+    for (const cell of list) {
+      let level = 0;
+      if (lod) {
+        const sphere = cell.mesh.boundingSphere!;
+        const d =
+          Math.max(0, camPos.current.distanceTo(sphere.center) - sphere.radius) * zoom;
+        level = d < LOD_NEAR ? 0 : d < LOD_MID ? 1 : 2;
+      }
+      const g = cell.lods[level];
+      if (cell.mesh.geometry !== g) cell.mesh.geometry = g;
+    }
   });
 
-  return (
-    <instancedMesh
-      // 개수가 바뀌면 버퍼 크기가 달라지므로 새로 만든다
-      key={count}
-      ref={mesh}
-      args={[undefined, undefined, count]}
-      geometry={geometry}
-      material={material}
-      frustumCulled={false}
-    />
-  );
+  return <group ref={group} />;
 }
