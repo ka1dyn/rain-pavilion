@@ -3,17 +3,19 @@
     {
       "repo": "https://github.com/ka1dyn/rain-pavilion.git",
       "description": "개인 개발 공간을 모티브로 한 Full 3D 인터랙티브 웹 포트폴리오",
-      "thumbnail": "/content/images/workspace_thumbnail.webp",
+      "thumbnail": "/content/images/rain_pavilion.webp",
       "icon": "umbrella"
     },
     {
       "repo": "https://github.com/ka1dyn/wiki.git",
       "description": "Obsidian 노트 기반 자동화 개발 블로그",
-      "thumbnail": "/content/images/dev_libary.jpg",
+      "thumbnail": "/content/images/ka1dyn_wiki.webp",
       "icon": "book"
     },
     {
       "repo": "https://github.com/ka1dyn/GenVideo.git",
+      "description": "멀티 에이전트 기반 유튜브 영상 자동 생성 파이프라인",
+      "thumbnail": "/content/images/genvideo.webp",
       "category": "ai"
     },
     {
